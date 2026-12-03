@@ -12,7 +12,7 @@ Race the clock in Challenge mode and learn the layer-by-layer method, stage by s
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![version](https://img.shields.io/badge/version-0.53-ff2e97)
+![version](https://img.shields.io/badge/version-0.54-ff2e97)
 ![works offline](https://img.shields.io/badge/offline-PWA-00e5ff)
 ![no dependencies](https://img.shields.io/badge/dependencies-0-8b5cf6)
 ![languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -91,7 +91,7 @@ A button next to the title switches between 3×3 and 2×2 in Challenge. Each siz
 
 ## 📲 Install it on your phone
 
-It works in the browser and it can also be **installed as an app**. Once installed, it opens offline.
+It works in the browser and it can also be **installed as an app**. Once installed, it opens offline, and on a connection that doesn't answer (a Wi-Fi without internet) it opens from what it saved after 3 seconds.
 
 | Android (Chrome) | iPhone (Safari) |
 | --- | --- |
@@ -125,7 +125,7 @@ It works in the browser and it can also be **installed as an app**. Once install
 | `i18n.js` | Language module: loads the translations, looks up texts by key, plurals, escaping, language detection |
 | `locales/languages.json` | The list of available languages |
 | `locales/en.json`, `locales/es.json` | The texts of each language (one plain JSON file per language) |
-| `sw.js` | Service worker: keeps the app for offline use |
+| `sw.js` | Service worker: keeps the app for offline use, and opens it from there when the network doesn't answer in time |
 | `v.js` | The visit counter's script: GoatCounter's official `count.js`, unchanged |
 | `worker/` | The Cloudflare Worker that passes the visits on to GoatCounter (`worker/README.md` says how to deploy it) |
 | `manifest.webmanifest` | Data to install it as an app |
@@ -135,6 +135,7 @@ It works in the browser and it can also be **installed as an app**. Once install
 | `tests/lessons.test.js` | Browser-free test: solves hundreds of exercises of every registered lesson |
 | `tests/i18n.test.js` | Browser-free test: every language is complete and consistent |
 | `tests/worker.test.js` | Browser-free test of the visit counter's Worker: which sites it takes visits from and what it sends to GoatCounter |
+| `tests/sw.test.js` | Browser-free test of the service worker: when it opens the app from the network and when from what it saved |
 | `TODO.md` | What is missing: lessons, other methods and languages |
 | `screenshots/` | Images for this README |
 
@@ -155,9 +156,10 @@ node tests/cube.test.js
 node tests/lessons.test.js
 node tests/i18n.test.js
 node tests/worker.test.js
+node tests/sw.test.js
 ```
 
-The first one checks the cube logic with facts any real cube obeys (each face turned four times gives the same cube, `R U R' U'` comes back after 6 repetitions, `M` is `R L' x'`…) and that a cube that can't exist is refused. The second one goes through every lesson that exists, so it also works for the ones that get added. The third one goes through every language in `locales/` and also checks that translations can't inject markup. The fourth one runs the visit counter's Worker against a fake GoatCounter.
+The first one checks the cube logic with facts any real cube obeys (each face turned four times gives the same cube, `R U R' U'` comes back after 6 repetitions, `M` is `R L' x'`…) and that a cube that can't exist is refused. The second one goes through every lesson that exists, so it also works for the ones that get added. The third one goes through every language in `locales/` and also checks that translations can't inject markup. The fourth one runs the visit counter's Worker against a fake GoatCounter. The fifth one runs the service worker with a fake network, cache and clock.
 
 ### Adding a language
 

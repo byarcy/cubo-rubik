@@ -103,7 +103,11 @@ GoatCounter's API, with the visitor's browser, language and IP address (for uniq
 
 ## Offline and weak connections
 
-- [ ] **Bad connection (not offline):** the service worker always asks the network first, with no time limit. In airplane mode the app opens at once from the cache, but on a connection that exists and doesn't answer (Wi-Fi without internet) it waits for the network and can take long to open. Fix: give the network a short time limit (for example 3 seconds) and fall back to the cache, or serve the cache first and update in the background.
+Done (v0.54): on a connection that exists and doesn't answer (Wi-Fi without internet) the app opens from the cache after
+3 seconds, instead of waiting for the network. The page still comes from the network first; when it is late, fails or
+answers with an error, the saved page is given and the rest of that load comes from the cache too, so one load never
+mixes files of two versions. A page that arrives late is not kept. `tests/sw.test.js` checks it.
+- [ ] Check on a real phone: with a Wi-Fi without internet, the installed app opens in about 3 seconds.
 - [ ] Confirm on a real phone with the app installed: open it once online, close it, turn on airplane mode and open it again (it was checked in a desktop browser with the server off, v0.35).
 
 ## Code review fixes

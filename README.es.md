@@ -12,7 +12,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![versión](https://img.shields.io/badge/versión-0.53-ff2e97)
+![versión](https://img.shields.io/badge/versión-0.54-ff2e97)
 ![funciona sin conexión](https://img.shields.io/badge/sin_conexión-PWA-00e5ff)
 ![sin dependencias](https://img.shields.io/badge/dependencias-0-8b5cf6)
 ![idiomas](https://img.shields.io/badge/idiomas-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -91,7 +91,7 @@ Botón junto al título para cambiar entre 3×3 y 2×2 en el Reto. Cada tamaño 
 
 ## 📲 Instalarla en el celular
 
-Funciona en el navegador y también se puede **instalar como app**. Una vez instalada, abre sin conexión.
+Funciona en el navegador y también se puede **instalar como app**. Una vez instalada, abre sin conexión, y con una conexión que no responde (un Wi-Fi sin internet) abre lo que guardó a los 3 segundos.
 
 | Android (Chrome) | iPhone (Safari) |
 | --- | --- |
@@ -125,7 +125,7 @@ Funciona en el navegador y también se puede **instalar como app**. Una vez inst
 | `i18n.js` | Módulo de idiomas: carga las traducciones, busca los textos por clave, plurales, escape, detección del idioma |
 | `locales/languages.json` | La lista de idiomas disponibles |
 | `locales/en.json`, `locales/es.json` | Los textos de cada idioma (un JSON plano por idioma) |
-| `sw.js` | Service worker: guarda la app para usarla sin conexión |
+| `sw.js` | Service worker: guarda la app para usarla sin conexión, y la abre desde ahí cuando la red no responde a tiempo |
 | `v.js` | El script del contador de visitas: el `count.js` oficial de GoatCounter, sin cambios |
 | `worker/` | El Worker de Cloudflare que pasa las visitas a GoatCounter (`worker/README.md` explica cómo desplegarlo, en inglés) |
 | `manifest.webmanifest` | Datos para instalarla como app |
@@ -135,6 +135,7 @@ Funciona en el navegador y también se puede **instalar como app**. Una vez inst
 | `tests/lessons.test.js` | Prueba sin navegador: resuelve cientos de ejercicios de cada lección registrada |
 | `tests/i18n.test.js` | Prueba sin navegador: cada idioma está completo y es coherente |
 | `tests/worker.test.js` | Prueba sin navegador del Worker del contador: de qué sitios acepta visitas y qué envía a GoatCounter |
+| `tests/sw.test.js` | Prueba sin navegador del service worker: cuándo abre la app desde la red y cuándo desde lo guardado |
 | `TODO.md` | Lo que falta: lecciones, otros métodos e idiomas |
 | `screenshots/` | Imágenes de este README |
 
@@ -155,9 +156,10 @@ node tests/cube.test.js
 node tests/lessons.test.js
 node tests/i18n.test.js
 node tests/worker.test.js
+node tests/sw.test.js
 ```
 
-La primera revisa la lógica del cubo con hechos que cumple cualquier cubo real (cada cara girada cuatro veces da el mismo cubo, `R U R' U'` vuelve tras 6 repeticiones, `M` es `R L' x'`…) y que un cubo imposible se rechace. La segunda recorre todas las lecciones que existan, así que sirve también para las que se agreguen. La tercera recorre todos los idiomas de `locales/` y además comprueba que una traducción no pueda meter código en la página. La cuarta prueba el Worker del contador de visitas contra un GoatCounter falso.
+La primera revisa la lógica del cubo con hechos que cumple cualquier cubo real (cada cara girada cuatro veces da el mismo cubo, `R U R' U'` vuelve tras 6 repeticiones, `M` es `R L' x'`…) y que un cubo imposible se rechace. La segunda recorre todas las lecciones que existan, así que sirve también para las que se agreguen. La tercera recorre todos los idiomas de `locales/` y además comprueba que una traducción no pueda meter código en la página. La cuarta prueba el Worker del contador de visitas contra un GoatCounter falso. La quinta prueba el service worker con una red, una caché y un reloj falsos.
 
 ### Agregar un idioma
 
