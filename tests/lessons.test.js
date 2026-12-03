@@ -11,12 +11,15 @@
      · if its steps say which stage they work on (full solve), that stage never goes back.
    Now and then the whole cube is turned during an exercise (the centers move): the coach works against the centers,
    so the lesson must go on the same.
-   Loop lessons (repeat until it comes back): the cube must come back after exactly the algorithm's repetitions.
+   Loop lessons (repeat until it comes back): the cube must come back after exactly the algorithm's repetitions, and a
+   fresh coach (the app opened again) must find which algorithm the cube is on.
    Quiz lessons (recognize the case): the answer is one of the options and the case is really on the cube. */
 const fs=require('fs'),path=require('path');
 const dir=path.join(__dirname,'..');
 const src=['cube_logic.js','algorithms.js','methods.js','search.js','coach.js'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n');
-const {CUBE,COACH,ALGORITHMS,METHODS}=new Function(src+';return {CUBE,COACH,ALGORITHMS,METHODS};')();
+// (fresh: another copy of the modules, as when the app is opened again)
+const fresh=()=>new Function(src+';return {CUBE,COACH,ALGORITHMS,METHODS};')();
+const {CUBE,COACH,ALGORITHMS,METHODS}=fresh();
 // Every case of every lesson has its message: "msg.<lesson>.<case>" in the reference language (the panel looks it up so)
 const EN=JSON.parse(fs.readFileSync(path.join(dir,'locales','en.json'),'utf8'));
 const missingMsg=new Set();
@@ -71,6 +74,21 @@ function loopLesson(name,L){
   L.generate();const first=L.step();COACH.apply(first.plan.slice(0,2));
   const half=L.step();
   if(half.broken||half.plan.length!==first.plan.length-2)fail(name,'does not follow half a repetition');
+  // the app opened again (a fresh coach), for each algorithm with a whole repetition and two turns of the next one done:
+  // told which one it was (the save), it goes on with it; not told (a save from before), it finds one whose
+  // repetitions the cube is on (two can share a cube) and its steps bring the cube back
+  const algs=new Set();
+  for(let i=0;i<N*10&&algs.size<Object.keys(used).length;i++){
+    L.generate();const e=L.step();if(algs.has(e.alg))continue;algs.add(e.alg);
+    COACH.apply(e.plan);COACH.apply(L.step().plan.slice(0,2));
+    const snap=CUBE.snapshot(),was=L.step();
+    {const o=fresh(),L2=o.COACH.LESSONS[name];o.CUBE.applySnap(snap);L2.resume(was.alg);const now=L2.step();
+     if(now.broken||now.alg!==was.alg||now.reps!==was.reps||now.plan.length!==was.plan.length)fail(name,'opened again in the middle of '+was.alg+', it says '+(now.broken?'"broken"':now.alg+' '+now.reps));}
+    {const o=fresh(),L2=o.COACH.LESSONS[name];o.CUBE.applySnap(snap);let now=L2.step(),k=0;const alg=now.alg;
+     for(;!now.broken&&k<=now.total;k++){o.COACH.apply(now.plan);if(o.CUBE.isSolved())break;now=L2.step();}
+     if(!o.CUBE.isSolved()||now.alg!==alg)fail(name,'opened again in the middle of '+was.alg+' with no saved algorithm, its steps do not bring the cube back');}
+  }
+  if(algs.size<Object.keys(used).length)fail(name,'opened again: only '+algs.size+' algorithms checked');
   console.log((errors?'✗':'✓')+' '+name+': '+N+' exercises; algorithms and repetitions '+JSON.stringify(used));
 }
 

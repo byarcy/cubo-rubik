@@ -117,7 +117,7 @@ function userTurn(f,n){
   if(!canInput())return;
   // recognizing a case: the cube stays as it is (you can still look at it from every side)
   if(mode==='practice'&&lessonDef().quiz){showTipFor($('practiceMsg'),tr('quiz.noTurns'));return;}
-  if(mode==='practice')practice.turns++;
+  if(practiceWait({f,n}))return;
   if(mode==='challenge'){
     if(challenge.state==='ready'){challenge.state='running';challenge.start=performance.now();challenge.base=0;challenge.moves=0;}
     if(challenge.state==='running')challenge.moves++;
@@ -151,10 +151,20 @@ function rotateView(letter,n){
   userMovedView=true;stopSway();
   animView(0,0,w.multiply(container.quaternion.clone()),n===2?420:300);
 }
+// Practice: a turn or undo that comes while the cube is still turning waits until it is at rest (afterMoves), so the
+// coach has read the cube after the turns before it. The turns menu and undo can be tapped faster than a turn lasts;
+// dragging a face can't (a drag starts only with the cube at rest).
+const waiting=[];
+function practiceWait(a){
+  if(mode!=='practice'||!(busy||queue.length))return false;
+  if(waiting.length<4)waiting.push(a);
+  return true;
+}
 function undo(){
   if(!canInput())return;
+  if(practiceWait({undo:true}))return;
   const m=hist.pop();if(!m)return;
-  if(mode==='practice'){practice.turns++;practiceMove({f:m.f,n:m.n===2?2:-m.n});}
+  if(mode==='practice')practiceMove({f:m.f,n:m.n===2?2:-m.n});
   enqueue(m.f,m.n===2?2:-m.n,200);
   updateUI();
 }
@@ -183,6 +193,9 @@ function afterMoves(){
   if(justSolved)celebrate(mode==='challenge'&&challenge.state==='done'?fmt(challenge.base)+(rec?' · '+tr('celebrate.record'):''):'');
   if(mode==='practice')practiceAfter();
   updateUI();save();
+  // the next turn that waited for the cube to stop (each one starts a turn, and its end comes back here)
+  if(mode!=='practice')waiting.length=0;
+  while(waiting.length&&!busy&&!queue.length){const a=waiting.shift();if(a.undo)undo();else userTurn(a.f,a.n);}
 }
 
 // Message when the cube is completed: neon text and a ring of light
@@ -202,10 +215,11 @@ function setMode(m){
   if(m==='practice'&&CUBE.size!==3){setSize(3);if(CUBE.size!==3)return;}
   modeStates[mode]=snapshot();
   if(challenge.state==='running'){challenge.base=challengeTime();challenge.state='paused';}
-  mode=m;openDrawer(false);cancelPress();hist=[];earned=false;armed=false;
+  mode=m;openDrawer(false);cancelPress();hist=[];waiting.length=0;earned=false;armed=false;
   if(m==='practice'){
     applySnap(modeStates.practice);
     resetExercise();
+    if(practice.resume){if(lessonDef().resume)lessonDef().resume(practice.resume);practice.resume=null;}
     // no saved exercise (or already finished, or a case to recognize, which isn't saved): a new one is prepared
     if(lessonDef().quiz||!modeStates.practice||!lessonDef().step().plan){lessonDef().generate();syncFromLogic();}
     practicePlan();startQuiz();practiceView();
@@ -222,12 +236,14 @@ function setMode(m){
 // target: piece to move · plan: turns of this step · i: how many you have done · wrong: extra turns that must be undone
 // Also, per exercise: stageAt (the stage being worked on, for the bar) · sub (whose case the step is: in Full solve and
 // Recognize, one of the seven lessons) · yellowUp (how to show it) · info (repeat: repetitions done and total)
-// · turns / okTurn (your turns, and the last one with the coach happy: see holdStep) · away (repeat: the cube left solved)
+// · okHist (how many turns of yours there were the last time the coach was happy: see holdStep) · away (repeat: the cube
+//   left solved)
 // · hint, hintKey, hints (Full solve: help asked for the current step, which step, and how many in the exercise)
+// · resume (Repeat: the saved algorithm, until Practice is opened)
 // · quiz (Recognize: {answer, options, chosen})
 // method: the solving method in use (METHODS); completed: exercises done, per method and per lesson
 const practice={method:METHODS.DEFAULT,lesson:'cross',level:1,completed:{},target:null,kind:null,face:null,plan:[],alt:[],breaks:[],i:0,wrong:[],finished:false,
-  stageAt:0,sub:null,yellowUp:false,info:null,turns:0,okTurn:0,away:false,hint:0,hintKey:null,hints:0,quiz:null,score:{right:0,total:0}};
+  stageAt:0,sub:null,yellowUp:false,info:null,okHist:0,away:false,resume:null,hint:0,hintKey:null,hints:0,quiz:null,score:{right:0,total:0}};
 const lessonDef=()=>COACH.LESSONS[practice.lesson];
 // The method in use, and the exercises done in each of its lessons
 const method=()=>METHODS.get(practice.method);
@@ -247,7 +263,7 @@ function lvl(){
   return practice.level;
 }
 function resetExercise(){
-  practice.target=null;practice.finished=false;practice.away=false;practice.turns=practice.okTurn=0;
+  practice.target=null;practice.finished=false;practice.away=false;practice.okHist=0;
   practice.hint=0;practice.hintKey=null;practice.hints=0;practice.quiz=null;
 }
 // true if you moved the view yourself (fingers or cube button) during the current step: then the app leaves it alone
@@ -287,8 +303,12 @@ function practicePlan(){
   userMovedView=false;
   let e=lessonDef().step(practice.target);
   const before=practice.target;
-  // repeat: the exercise ends when the cube comes back after leaving
-  if(lessonDef().loop){if(!isSolved())practice.away=true;else if(practice.away)e={done:true};}
+  // repeat: the exercise ends when the cube comes back after leaving, at the end of the last repetition (undoing back
+  // to the start also leaves it solved, and that is not it)
+  if(lessonDef().loop){
+    const I=practice.info;
+    if(!isSolved())practice.away=true;else if(practice.away&&I&&I.reps===I.total-1)e={done:true};
+  }
   practice.plan=e.plan||[];practice.alt=e.alt||[];practice.i=0;practice.wrong=[];
   // where each group of turns starts (the guides teach the algorithms in groups)
   practice.breaks=COACH.groupStarts(practice.plan);
@@ -298,7 +318,7 @@ function practicePlan(){
   practice.stageAt=e.stage!=null?e.stage:lessonDef().stage;practice.sub=e.lesson||null;
   practice.yellowUp='yellowUp' in e?!!e.yellowUp:!!lessonDef().yellowUp;
   practice.info=e.total?{reps:e.reps,total:e.total,alg:e.alg}:practice.info;
-  if(!e.broken)practice.okTurn=practice.turns;
+  if(!e.broken)practice.okHist=hist.length;
   // the cube as the step starts, to tell later whether another way of yours got there too
   practice.mark=e.plan&&!e.broken?COACH.mark(practice.lesson,e):null;
   if(e.id)practice.target=e.id;
@@ -309,13 +329,24 @@ function practicePlan(){
   return !!e.id&&e.id!==before;
 }
 // With less help, an algorithm takes the solved part apart for a few turns and puts it back. Meanwhile the coach
-// keeps the step it had (no "it came apart" message, the stage bar doesn't drop), unless it lasts longer than any
-// algorithm: then it shows what is really there.
-const HOLD=10;
+// keeps the step it had (no "it came apart" message, the stage bar doesn't drop), unless it lasts longer than the
+// method's longest algorithm: then it shows what is really there. Turns are counted net since the coach was last happy
+// (an undo takes one back); with fewer turns than then, you went back past that point and the coach reads the cube.
 function holdStep(){
-  if(practice.turns-practice.okTurn>HOLD)return false;
+  const d=hist.length-practice.okHist;
+  if(d<0||d>holdLimit())return false;
   const e=lessonDef().step(practice.target);
   return !!e.broken||(e.stage!=null&&e.stage<practice.stageAt);
+}
+// The longest algorithm of the method in quarter turns (a half turn is two), plus room for a slip; 10 at least
+function holdLimit(){
+  const C=holdLimit.cache||(holdLimit.cache={}),id=practice.method;
+  if(!(id in C)){
+    let max=0;
+    for(const a of Object.values(ALGORITHMS[id]||{}))max=Math.max(max,CUBE.parseSeq(a.seq).reduce((t,m)=>t+(m.n===2?2:1),0));
+    C[id]=Math.max(10,max+2);
+  }
+  return C[id];
 }
 // With the cube at rest: if you are not in the middle of a step, the coach looks at the cube again
 function practiceAfter(){
@@ -342,7 +373,7 @@ function otherWay(){showTipFor($('practiceMsg'),tr('msg.otherWay'),2200);}
 function newExercise(){
   if(helpOpen||busy||queue.length||scrambling||resetAnim||exploded)return;
   if(!lessonDef().generate())return;
-  syncFromLogic();hist=[];earned=false;armed=false;
+  syncFromLogic();hist=[];waiting.length=0;earned=false;armed=false;
   resetExercise();practicePlan();startQuiz();practiceView();
   updateUI();save();
 }
@@ -490,6 +521,19 @@ function practiceNextTurn(){
   if(D.length){const t=D[D.length-1];return {f:t.f,n:t.n===2?2:-t.n};}
   return practice.plan[practice.i]||null;
 }
+// When the step came apart: the turn that undoes your last one (what the undo button does)
+function undoTurn(){
+  const m=hist[hist.length-1];
+  return m?{f:m.f,n:m.n===2?2:-m.n}:null;
+}
+// The face that gets the arrow for turn t: a face, or the outer face of two layers (r turns with R); a middle layer
+// gets none (its letter is enough)
+function arrowTurn(t){
+  if(!t)return null;
+  if(FACE_DIR[t.f])return t;
+  const F=t.f.toUpperCase();
+  return t.f!==F&&FACE_DIR[F]?{f:F,n:t.n}:null;
+}
 function practiceVisuals(on){
   const group=practice.focusIds&&practice.focusIds.length?practice.focusIds:null;
   const assist=!!on&&!practice.finished&&practice.kind!=='broken'&&(!!practice.target||!!group||practice.plan.length>0);
@@ -507,7 +551,9 @@ function practiceVisuals(on){
     const sp=show&&G.stickerSpot(h,d);
     placeMark(m,show,show&&sp.pos,show&&sp.n);
   });
-  const g=assist&&lvl()===1?practiceNextTurn():null;
+  // guided: the next turn; if the step came apart, the one that undoes your last turn
+  const guided=!!on&&!practice.finished&&lvl()===1;
+  const g=arrowTurn(!guided?null:assist?practiceNextTurn():practice.kind==='broken'?undoTurn():null);
   // the horizontal layer at the bottom of the view gets straight arrows; any other face, the round one on it
   const bottom=g&&(g.f==='U'||g.f==='D')&&viewMap().D===g.f;
   arrowDTurn=bottom?g:null;
@@ -556,12 +602,22 @@ function stagePic(id){
 
 // ---- Lesson panel ----
 // Colors, directions and layers are named by key (color.U, dir.D, layer.F…); the last two as the cube looks now
-const turnText=(m,L)=>L[m.f]+(m.n===-1?"'":m.n===2?'2':'');
+// A turn of the model as you see it now (L: model face → letter in this view; vm: the other way round). Two layers keep
+// the lowercase letter; a middle layer is the M, E or S that turns it in this view (they turn like L, D and F, so the
+// direction can flip).
+function turnText(m,L,vm){
+  const end=n=>n===-1?"'":n===2?'2':'';
+  if(SLICE_LIKE[m.f]){
+    for(const X in SLICE_LIKE){const [ms,s]=SLICE_OF[vm[SLICE_LIKE[X]]];if(ms===m.f)return X+end(m.n===2?2:m.n*s);}
+  }
+  const F=m.f.toUpperCase();
+  return F!==m.f?L[F].toLowerCase()+end(m.n):L[m.f]+end(m.n);
+}
 function practiceRender(){
   // Stage bar
   const E=method().stages,box=$('stages'),real=METHODS.stage(practice.method);
   const n=!practice.finished&&practice.kind!=='broken'?Math.max(real,practice.stageAt):real;
-  if(box.children.length!==E.length){box.textContent='';E.forEach(()=>box.appendChild(document.createElement('i')));}
+  if(box.children.length!==E.length){box.textContent='';E.forEach(()=>box.appendChild(document.createElement('i')));box.style.gridTemplateColumns='repeat('+E.length+',1fr)';}
   [...box.children].forEach((el,i)=>{el.className=i<n?'on':i===n?'cur':'';});
   box.setAttribute('aria-label',tr('stage.aria',{n,total:E.length}));
   $('stageText').innerHTML=n<E.length?trh('stage.label',{n:n+1,total:E.length,name:esc(tr('stage.'+E[n].id))}):trh('stage.solved');
@@ -580,8 +636,9 @@ function practiceRender(){
   $('levels').hidden=$('levelsLabel').hidden=solving||!!q;
   $('practiceCount').textContent=[solving||q?'':tr('level.'+practice.level),count].filter(Boolean).join(' · ');
   $('quizOptions').hidden=!q;
+  // (a last-layer step has no piece or spot to frame: its second hint says what case it is)
   {const b=$('hintBtn');b.hidden=!solving;b.disabled=practice.finished||practice.hint>=3||practice.kind==='broken';
-    b.textContent=tr(practice.hint>=3?'hint.all':'hint.'+(practice.hint+1));}
+    b.textContent=practice.hint>=3?tr('hint.all'):practice.hint===1&&!practice.target&&!practice.slot?tr('hint.2case'):tr('hint.'+(practice.hint+1));}
   if(q)$('quizOptions').querySelectorAll('button').forEach(b=>{
     b.disabled=!!q.chosen;b.textContent=tr('case.'+b.dataset.kind);
     b.classList.toggle('right',!!q.chosen&&b.dataset.kind===q.answer);
@@ -624,10 +681,12 @@ function practiceRender(){
     if(practice.wrong.length)chips=[['bad',practiceNextTurn()]];
     else chips=practice.plan.map((m,i)=>[(i<practice.i?'done':i===practice.i?'cur':'')+group(i),m]);
   }
+  // the step came apart: the turn that undoes your last one
+  else if(lvl()===1&&!practice.finished&&practice.kind==='broken'&&hist.length)chips=[['bad',undoTurn()]];
   if(answered)chips=practice.plan.map((m,i)=>[group(i),m]);
   $('practiceMsg').innerHTML=msg;
   const seq=$('practiceSeq');seq.textContent='';seq.hidden=!(lvl()===1||answered);
-  for(const [cls,m] of chips){const s=document.createElement('span');s.className=cls;s.textContent=turnText(m,L);seq.appendChild(s);}
+  for(const [cls,m] of chips){const s=document.createElement('span');s.className=cls;s.textContent=turnText(m,L,vm);seq.appendChild(s);}
   practiceVisuals(true);
 }
 
@@ -793,10 +852,13 @@ function snapshotAhead(){
   if(!queue.length)return snapshot();
   return CUBE.withSnapshot(()=>{for(const q of queue)CUBE.quarter(q.f,q.d);return snapshot();});
 }
+// Repeat: which algorithm the exercise is (the saved one until Practice is opened, then the one in use), so that it goes on
+// with the same one when the app is opened again
+function repeatAlg(){return lessonDef().loop?practice.resume||(practice.info&&practice.info.alg)||undefined:undefined;}
 function save(){
   try{
     modeStates[mode]=snapshotAhead();
-    const d={v:1,sz:CUBE.size,skin:G.skin,alt:other[CUBE.size===3?2:3],mode,hist:hist.slice(-300),view:G.getView(),tipDone,states:modeStates,challenge:challengeSave(),practice:{method:practice.method,lesson:practice.lesson,level:practice.level,completed:practice.completed}};
+    const d={v:1,sz:CUBE.size,skin:G.skin,alt:other[CUBE.size===3?2:3],mode,hist:hist.slice(-300),view:G.getView(),tipDone,states:modeStates,challenge:challengeSave(),practice:{method:practice.method,lesson:practice.lesson,level:practice.level,completed:practice.completed,alg:repeatAlg()}};
     localStorage.setItem(KEY,JSON.stringify(d));setSaved(true);
   }catch(e){setSaved(false);}
 }
@@ -847,6 +909,7 @@ function load(){
       practice.method=METHODS.OPEN.includes(d.practice.method)?d.practice.method:METHODS.DEFAULT;
       // before, only the corners lesson existed and "completed" was a number
       practice.lesson=COACH.LESSONS[d.practice.lesson]?d.practice.lesson:'corners';
+      practice.resume=typeof d.practice.alg==='string'?d.practice.alg:null;
       if(!methodLessons(method()).includes(practice.lesson))practice.lesson=method().lessons[0];
       // "completed" is per method since v0.43; before, it was per lesson only (the layer-by-layer method)
       const per=obj(hh)&&Object.keys(METHODS.ALL).some(m=>obj(hh[m]))?hh:{[METHODS.DEFAULT]:obj(hh)?hh:{corners:hh}};

@@ -419,24 +419,35 @@ function orderOf(name,method='layers'){
 // A Repeat lesson for a list of algorithms ({alg, method, yellowUp}); each exercise picks one (not the same twice in a row).
 // The step says where you are: «reps» whole repetitions plus the first «j» turns of the next one (undoing them gives the
 // solved cube).
+// When the app is opened again (known false), the algorithm is the saved one (resume) if the cube is on its way, or else
+// the one whose repetitions the cube is on (two can share a cube: the save says which). During an exercise it never
+// changes, so a wrong turn is never taken for another algorithm.
 function makeRepeat(list){
-  let pick=0;
-  function step(){
-    const R=list[pick],method=R.method||'layers',seq=modelSeq(method,R.alg),total=orderOf(R.alg,method),undo=CUBE.invSeq(seq);
+  let pick=0,known=false;
+  // where the cube is in the repetitions of algorithm k, or null if it is not on their way
+  function fit(k){
+    const R=list[k],method=R.method||'layers',seq=modelSeq(method,R.alg),total=orderOf(R.alg,method),undo=CUBE.invSeq(seq);
     let found=null;
     for(let j=0;j<seq.length&&!found;j++)found=CUBE.withSnapshot(()=>{
       apply(CUBE.invSeq(seq.slice(0,j)));
       for(let reps=0;reps<total;reps++){if(CUBE.isSolved())return {reps,j};apply(undo);}
       return null;
     });
-    if(!found)return {broken:true};
+    if(!found)return null;
     return {kind:'repeat',plan:seq.slice(found.j),cost:0,alt:[],reps:found.reps,total,alg:R.alg,yellowUp:R.yellowUp,keepView:true,stage:0};
+  }
+  function step(){
+    let e=fit(pick);
+    for(let k=0;!known&&!e&&k<list.length;k++)if(k!==pick&&(e=fit(k)))pick=k;
+    if(!e)return {broken:true};
+    known=true;return e;
   }
   function generate(){
     let k;do{k=rand(list.length);}while(k===pick&&list.length>1);
-    pick=k;CUBE.resetLogic();return true;
+    pick=k;known=true;CUBE.resetLogic();return true;
   }
-  return {step,generate};
+  function resume(alg){const k=list.findIndex(R=>R.alg===alg);if(k>=0&&!known)pick=k;}
+  return {step,generate,resume};
 }
 
 // ================= Recognize the case =================
@@ -633,11 +644,11 @@ const LESSONS={
     yellowUp:true,pieces:()=>[]},
   // the whole cube: the stages get done and undone along the way, so no piece is required to stay
   solve:{stage:0,step:solve,generate:generateCross,pieces:()=>[],maxSteps:200,solve:true},
-  repeat:{stage:0,step:repeatLayers.step,generate:repeatLayers.generate,pieces:()=>[],loop:true},
+  repeat:{stage:0,step:repeatLayers.step,generate:repeatLayers.generate,resume:repeatLayers.resume,pieces:()=>[],loop:true},
   recognize:{stage:0,step:quizLayers.step,generate:quizLayers.generate,pieces:()=>[],quiz:true},
   // CFOP (method: which one they belong to; the stages are those of methods.js)
   cfopSolve:{method:'cfop',stage:0,step:cfopSolve,generate:generateCfopCross,yellowUp:true,pieces:()=>[],maxSteps:200,solve:true},
-  cfopRepeat:{method:'cfop',stage:0,step:repeatCfop.step,generate:repeatCfop.generate,pieces:()=>[],loop:true},
+  cfopRepeat:{method:'cfop',stage:0,step:repeatCfop.step,generate:repeatCfop.generate,resume:repeatCfop.resume,pieces:()=>[],loop:true},
   cfopRecognize:{method:'cfop',stage:0,step:quizCfop.step,generate:quizCfop.generate,pieces:()=>[],quiz:true},
   cfopCross:{method:'cfop',stage:0,step:cfopCross,generate:generateCfopCross,yellowUp:true,pieces:()=>CROSS_EDGES},
   // in F2L a lone corner or edge may move on the way: what must stay is the cross and every complete pair

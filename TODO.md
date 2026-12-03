@@ -106,13 +106,14 @@ GoatCounter's API, with the visitor's browser, language and IP address (for uniq
 Done (v0.54): on a connection that exists and doesn't answer (Wi-Fi without internet) the app opens from the cache after
 3 seconds, instead of waiting for the network. The page still comes from the network first; when it is late, fails or
 answers with an error, the saved page is given and the rest of that load comes from the cache too, so one load never
-mixes files of two versions. A page that arrives late is not kept. `tests/sw.test.js` checks it.
-- [ ] Check on a real phone: with a Wi-Fi without internet, the installed app opens in about 3 seconds.
+mixes files of two versions. A page that arrives late is not kept. `tests/sw.test.js` checks it, and it was checked on
+a phone.
 - [ ] Confirm on a real phone with the app installed: open it once online, close it, turn on airplane mode and open it again (it was checked in a desktop browser with the server off, v0.35).
 
 ## Code review fixes
 
-Done (v0.53), from a review of the code:
+Done (v0.53), from a review of the code (checked on a phone: the Challenge pauses when leaving the app, and the cube is
+drawn on coming back after a while in the background):
 - Leaving the app pauses the Challenge (before, only the save said paused, and the clock kept counting the time away).
   A last turn that ends after the pause still finishes the solve.
 - The saved cube includes the turns still waiting in the queue, so it always matches the saved history and move count;
@@ -126,6 +127,33 @@ Done (v0.53), from a review of the code:
 
 Left as it is, on purpose: the app always opens in Challenge (Practice keeps its cube, not its undo history). Not done:
 checking that a scramble doesn't end solved (about one in millions on the 2×2).
+
+## Practice review fixes
+
+Done (v0.55), from a review of Practice mode:
+- The texts no longer say "these N turns" where the turns aren't shown (levels 2 and 3, hints): they name the
+  algorithm and its length. In Full solve, a last-layer step has no piece or spot to frame, so its second hint is
+  "what case it is" instead of "where it goes".
+- A turn from the turns menu, or an undo, tapped while the cube is still turning waits until it stops. Before, the
+  coach judged it against the step that was ending, and a right turn could end in "it came apart".
+- With less help, the coach waits for an algorithm to put the solved part back for as many turns as the method's
+  longest algorithm (10 in layer by layer, 22 in CFOP), counted net: an undo takes a turn back instead of adding one.
+- Repeat saves which algorithm it is, so opening the app again goes on with it (before, any algorithm but the first
+  one started a new exercise). A save from before is recognized by the cube.
+- Repeat ends only when the cube comes back at the end of the last repetition. Before, a wrong turn (or the first
+  turns) undone back to the start also left the cube solved, and it was counted as done.
+- The stage bar has as many columns as the method has stages.
+- "It came apart" also mentions New exercise, and at the guided level it shows the turn that undoes the last one
+  (letter and arrow). Turns of two layers or of a middle layer get their own letter there (before, "undefined"), and
+  an arrow only on a face.
+
+Next, from the same review:
+- [ ] The straight arrows for the bottom layer, for any face at the bottom (today only U or D of the model, so after
+  turning the cube over with x or z the arrow is drawn under the cube).
+- [ ] Recognize: the options that name a side (white to the right, goes up to the left) as the cube is seen now, or
+  keep the view fixed while answering. Its score is not saved.
+- [ ] Ideas: a "watch the step" button that plays the turns slowly and puts them back; lighting only some stickers
+  (the yellow ones in the last layer).
 
 ## Pending checks
 
