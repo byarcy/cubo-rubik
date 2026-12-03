@@ -148,7 +148,7 @@ function rotateView(letter,n){
   const vm=viewMap(),face={x:vm.R,y:vm.U,z:vm.F}[letter];
   const axis=V(FACE_DIR[face]).applyQuaternion(container.quaternion).normalize();
   const w=new M3.Quaternion().setFromAxisAngle(axis,-Math.PI/2*(n===2?2:n));
-  userMovedView=true;stopSway();
+  userMovedView=true;lookedAround=quizSided();stopSway();
   animView(0,0,w.multiply(container.quaternion.clone()),n===2?420:300);
 }
 // Practice: a turn or undo that comes while the cube is still turning waits until it is at rest (afterMoves), so the
@@ -423,7 +423,19 @@ function practiceView(){
     for(const [d,w] of dirs)s+=w*V(d).applyQuaternion(q).dot(goal);
     if(s>bestScore){bestScore=s;y=a;}
   }
+  if(lessonDef().quiz)quizView={y,base:base.clone()};
   animView(y,0,base,500);
+}
+// Recognize: the answers of some lessons name a side (white to the right, goes up to the left) as the question shows
+// the cube. You can turn it to look, and when you let go it comes back to the question's view, so the sides of the
+// answers are always the ones on the screen.
+const SIDED=['cross','corners','secondLayer'];
+let quizView=null,lookedAround=false;
+const quizSided=()=>!!(lessonDef().quiz&&practice.quiz&&!practice.quiz.chosen&&SIDED.includes(stepLesson()));
+function quizBack(){
+  if(!lookedAround)return;
+  lookedAround=false;
+  if(quizSided()&&quizView)animView(quizView.y,0,quizView.base,450);
 }
 // Can all the faces to turn in this step be seen now? (the bottom face counts: its arrow sits on the visible sides)
 function practiceFacesVisible(){
@@ -492,23 +504,37 @@ const straightArrowTex=drawTexture(x=>{
   drawStroke(34,'rgba(13,2,33,.92)',10);drawStroke(16,'#00e5ff',0);
 });
 const arrows=[makeMark(arrowTex(false),2.5),makeMark(arrowTex(true),2.5)],frames=[0,1,2].map(()=>makeMark(frameTex,1)),arrowsD=[makeMark(straightArrowTex,1.9),makeMark(straightArrowTex,1.9)];
-let arrowDTurn=null;
-// The layer at the bottom of the view (D, or U when yellow is on top) can't be seen from above. On each visible
-// side face, the arrow points where the pieces of that layer move with the turn g.
+// How much a face of the cube looks at you now (1 head-on; 0.25 or less: you can't really see it)
+const facing=f=>V(FACE_DIR[f]).applyQuaternion(container.quaternion).dot(camDir);
+// A layer whose face can't be seen (at the bottom of the view, at the back or on the hidden side) gets straight arrows:
+// on each visible face around it, along that layer's row, pointing where its pieces move with the turn g.
 function arrowD(g){
   let k=0;
   if(g){
-    const [,layer,sign]=MOVES[g.f],s=sign*(g.n===-1?-1:1);
-    for(const f of ['F','R','B','L']){
+    const [a,layer,sign]=MOVES[g.f],s=sign*(g.n===-1?-1:1),ax=[0,0,0];ax[a]=1;
+    for(const f in FACE_DIR){
       const n=FACE_DIR[f];
-      if(V(n).applyQuaternion(container.quaternion).dot(camDir)<0.25||k>=2)continue;
-      const m=arrowsD[k++],t=[n[2]*s,0,-n[0]*s];
-      m.quaternion.setFromRotationMatrix(new M3.Matrix4().makeBasis(V(t),new M3.Vector3().crossVectors(V(n),V(t)),V(n)));
-      const out=G.sideOut(layer);m.position.set(n[0]*out,layer,n[2]*out);
+      if(n[a]!==0||facing(f)<0.25||k>=2)continue;
+      // the pieces move along s·(axis × n)
+      const m=arrowsD[k++],t=new M3.Vector3().crossVectors(V(ax),V(n)).multiplyScalar(s);
+      m.quaternion.setFromRotationMatrix(new M3.Matrix4().makeBasis(t,new M3.Vector3().crossVectors(V(n),t),V(n)));
+      const out=G.sideOut(layer);m.position.set(n[0]*out+ax[0]*layer,n[1]*out+ax[1]*layer,n[2]*out+ax[2]*layer);
       m.visible=m.material.visible=true;
     }
   }
   for(;k<2;k++)arrowsD[k].visible=arrowsD[k].material.visible=false;
+}
+// The arrows of turn g (null: none): the round one on its face if you can see it, else the straight ones around it.
+// While you turn the cube they are placed again (a face can come into view or go out of it).
+let arrowTurnNow=null;
+function placeArrows(g){
+  arrowTurnNow=g;
+  const round=!!g&&facing(g.f)>=0.25;
+  arrowD(g&&!round?g:null);
+  arrows.forEach((m,i)=>{
+    const show=round&&(g.n===-1)===(i===1),d=g?FACE_DIR[g.f]:null;
+    placeMark(m,show,d&&d.map(v=>v*G.faceOut()),d);
+  });
   markDirty();
 }
 function placeMark(m,show,pos,dir,scale=1){
@@ -554,15 +580,7 @@ function practiceVisuals(on){
   // guided: the next turn; if the step came apart, the one that undoes your last turn
   const guided=!!on&&!practice.finished&&lvl()===1;
   const g=arrowTurn(!guided?null:assist?practiceNextTurn():practice.kind==='broken'?undoTurn():null);
-  // the horizontal layer at the bottom of the view gets straight arrows; any other face, the round one on it
-  const bottom=g&&(g.f==='U'||g.f==='D')&&viewMap().D===g.f;
-  arrowDTurn=bottom?g:null;
-  arrowD(arrowDTurn);
-  arrows.forEach((m,i)=>{
-    const show=!!g&&!bottom&&(g.n===-1)===(i===1),d=g?FACE_DIR[g.f]:null;
-    placeMark(m,show,d&&d.map(v=>v*G.faceOut()),d);
-  });
-  markDirty();
+  placeArrows(g);
 }
 
 // ---- Before and after: what an algorithm does to the layer on top, seen from above (Help · Algorithms) ----
@@ -708,9 +726,9 @@ const SNAPS=[];
 }
 function endView(V){
   if(!V||!V.moved)return;
-  userMovedView=true;
+  userMovedView=true;lookedAround=quizSided();
   if(!tipDone){tipView=true;tipDone=tipFace;}
-  if(!G.viewEnd(V)){updateUI();save();}
+  if(!G.viewEnd(V)){quizBack();updateUI();save();}
 }
 const ptrs=new Map();
 function twoP(){const a=[...ptrs.values()];return {cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,ang:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)};}
@@ -858,7 +876,7 @@ function repeatAlg(){return lessonDef().loop?practice.resume||(practice.info&&pr
 function save(){
   try{
     modeStates[mode]=snapshotAhead();
-    const d={v:1,sz:CUBE.size,skin:G.skin,alt:other[CUBE.size===3?2:3],mode,hist:hist.slice(-300),view:G.getView(),tipDone,states:modeStates,challenge:challengeSave(),practice:{method:practice.method,lesson:practice.lesson,level:practice.level,completed:practice.completed,alg:repeatAlg()}};
+    const d={v:1,sz:CUBE.size,skin:G.skin,alt:other[CUBE.size===3?2:3],mode,hist:hist.slice(-300),view:G.getView(),tipDone,states:modeStates,challenge:challengeSave(),practice:{method:practice.method,lesson:practice.lesson,level:practice.level,completed:practice.completed,alg:repeatAlg(),score:practice.score}};
     localStorage.setItem(KEY,JSON.stringify(d));setSaved(true);
   }catch(e){setSaved(false);}
 }
@@ -910,6 +928,8 @@ function load(){
       // before, only the corners lesson existed and "completed" was a number
       practice.lesson=COACH.LESSONS[d.practice.lesson]?d.practice.lesson:'corners';
       practice.resume=typeof d.practice.alg==='string'?d.practice.alg:null;
+      // Recognize: right answers and answers (saved since v0.56)
+      {const sc=d.practice.score,right=num(sc&&sc.right),total=num(sc&&sc.total);practice.score=right<=total?{right,total}:{right:0,total:0};}
       if(!methodLessons(method()).includes(practice.lesson))practice.lesson=method().lessons[0];
       // "completed" is per method since v0.43; before, it was per lesson only (the layer-by-layer method)
       const per=obj(hh)&&Object.keys(METHODS.ALL).some(m=>obj(hh[m]))?hh:{[METHODS.DEFAULT]:obj(hh)?hh:{corners:hh}};
@@ -1536,12 +1556,12 @@ function eggFrame(now,dt){
 window.addEventListener('resize',resize);
 let lastFrame=0;
 function loopBody(now){
-  if(G.stepView(now)){updateUI();save();}
+  if(G.stepView(now)){quizBack();updateUI();save();}
   // (each skin has its own glow; the piece to look at glows a little more)
   for(const m of stickerMats)m.emissiveIntensity=m.userData.glow??STICKER_GLOW;
   for(const m of focusMats)m.emissiveIntensity=(m.userData.glow??STICKER_GLOW)+0.25;
-  // the straight arrow follows the cube while you turn it
-  if(arrowDTurn&&(G.viewAnim||G.inertia||pd))arrowD(arrowDTurn);
+  // the arrows follow the cube while you turn it
+  if(arrowTurnNow&&(G.viewAnim||G.inertia||pd))placeArrows(arrowTurnNow);
   const dt=Math.min(50,now-(lastFrame||now));lastFrame=now;
   eggFrame(now,dt);
   // After a few seconds without touching the cube, it sways a little

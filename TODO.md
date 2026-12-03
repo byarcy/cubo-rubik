@@ -98,8 +98,8 @@ Done: English is the main language and Spanish is the first translation (v0.34).
 
 Done (v0.52): visits are counted even with an ad blocker. GoatCounter's script is kept with the app (`v.js`, the
 official `count.js` unchanged) and sends each visit to our Cloudflare Worker (`worker/`), which records it with
-GoatCounter's API, with the visitor's browser, language and IP address (for unique visitors and countries).
-- [ ] A few days after publishing, check in GoatCounter that visits show countries, languages and unique visitors.
+GoatCounter's API, with the visitor's browser, language and IP address (for unique visitors and countries). Checked
+in GoatCounter after a few days: visits show countries, languages and unique visitors.
 
 ## Offline and weak connections
 
@@ -130,7 +130,7 @@ checking that a scramble doesn't end solved (about one in millions on the 2×2).
 
 ## Practice review fixes
 
-Done (v0.55), from a review of Practice mode:
+Done (v0.55), from a review of Practice mode (checked on a phone):
 - The texts no longer say "these N turns" where the turns aren't shown (levels 2 and 3, hints): they name the
   algorithm and its length. In Full solve, a last-layer step has no piece or spot to frame, so its second hint is
   "what case it is" instead of "where it goes".
@@ -147,13 +147,18 @@ Done (v0.55), from a review of Practice mode:
   (letter and arrow). Turns of two layers or of a middle layer get their own letter there (before, "undefined"), and
   an arrow only on a face.
 
-Next, from the same review:
-- [ ] The straight arrows for the bottom layer, for any face at the bottom (today only U or D of the model, so after
-  turning the cube over with x or z the arrow is drawn under the cube).
-- [ ] Recognize: the options that name a side (white to the right, goes up to the left) as the cube is seen now, or
-  keep the view fixed while answering. Its score is not saved.
-- [ ] Ideas: a "watch the step" button that plays the turns slowly and puts them back; lighting only some stickers
-  (the yellow ones in the last layer).
+Done (v0.56), the rest of that review:
+- A layer whose face can't be seen (at the bottom of the view, at the back or on the hidden side) gets the straight
+  arrows on the visible faces around it, whichever face it is. Before, only U or D of the model got them, so after
+  turning the cube over with x or z the round arrow was drawn under the cube. While you turn the cube, the arrows
+  switch between round and straight as a face comes into view.
+- Recognize: in the lessons whose answers name a side (white cross, white corners, second layer) you can still turn
+  the cube to look, and when you let go it comes back to the question's view, so "right" and "left" are the ones on
+  the screen. Its score (right answers of all answers) is saved.
+
+Ideas left from that review:
+- [ ] A "watch the step" button that plays the turns slowly and puts them back.
+- [ ] Lighting only some stickers (the yellow ones in the last layer).
 
 ## Pending checks
 

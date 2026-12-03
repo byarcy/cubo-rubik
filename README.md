@@ -12,7 +12,7 @@ Race the clock in Challenge mode and learn the layer-by-layer method, stage by s
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![version](https://img.shields.io/badge/version-0.55-ff2e97)
+![version](https://img.shields.io/badge/version-0.56-ff2e97)
 ![works offline](https://img.shields.io/badge/offline-PWA-00e5ff)
 ![no dependencies](https://img.shields.io/badge/dependencies-0-8b5cf6)
 ![languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -47,7 +47,7 @@ To learn the **layer-by-layer method**, the beginner one, split into 7 stages.
 - **Lesson 3 · Second layer:** starts with the white layer done. Each middle edge comes up from the yellow layer: turn that layer until the edge sits under the center of its side color, and it goes up to the right or to the left with 8 turns. If an edge is in the middle layer but in the wrong place or flipped, the same 8 turns take it down first.
 - **Lessons 4 to 6 · Last layer:** as in the guide, the cube is turned over (yellow on top) and each lesson uses one algorithm, that the app shows from whichever side is needed: **4 · Yellow cross** (6 turns: the yellow shape goes from dot to L to line to cross), **5 · Yellow edges** (7 turns: swaps two edges so that each one sits over its center) and **6 · Yellow corners** (8 turns: moves three corners around the one already in place).
 - **Lesson 7 · Turn corners:** the guide's last step. Always the same side facing you and the same spot (front, top, right): `R' D' R D` twice turns the corner there, and only the top layer is turned to bring the next one. The rest of the cube looks messed up in between, as the guide warns; the app says so, keeps the view still and the stage bar doesn't drop, and at the end the cube comes back by itself.
-- **White on top, then yellow on top:** as in the guides, the cube is shown with white on top for the first two layers and turned over for the last one. It turns by itself to bring the faces to move in front of you, but it respects the view you choose with your fingers or with the cube button. For the bottom layer, which can't be seen from above, the arrow is stuck on the bottom row of the visible faces.
+- **White on top, then yellow on top:** as in the guides, the cube is shown with white on top for the first two layers and turned over for the last one. It turns by itself to bring the faces to move in front of you, but it respects the view you choose with your fingers or with the cube button. For a layer whose face can't be seen (the bottom one, or one at the back), the arrows are stuck on its row of the visible faces around it.
 - **Piece in focus:** the piece to move lights up and the rest of the cube is dimmed. A pink frame marks its slot.
 - **Arrow on the cube:** the face you have to turn shows an arrow with the direction of the turn, and the turns appear below as letters so you learn the notation along the way.
 - **It corrects you, without punishing valid routes:** if you turn another face in the middle of a step, it asks you to undo it. But if the step can be solved another way that is just as good (turning the layer the other way, or handling a piece on the diagonal through the face next to it), it accepts that and follows you along that route. It measures everything against the centers: if a middle layer or two layers moved them, it works the step out with the cube held that way. If a step comes apart, at the guided level it shows the turn that undoes your last one.
@@ -55,7 +55,7 @@ To learn the **layer-by-layer method**, the beginner one, split into 7 stages.
 - **Three help levels:** *Guided* (piece, slot, arrow and turns), *Piece only* (piece and slot, no turns) and *No help* (it only tells you when the layer is complete), chosen in the lesson list. With less help, while an algorithm takes the solved part apart for a few turns, the app waits instead of complaining.
 - **Full solve:** a normal scramble, solved with the seven stages. Help only comes when you ask for it: each tap of **HINT** shows a bit more of the current step (which piece → where it goes, or what case it is in the last layer → the turns, guided). At the end it says how many hints you used. It is the bridge to Challenge.
 - **Repeat:** starting from a solved cube, one algorithm of the method again and again. The cube comes apart and, after a few repetitions (6 for most of them), it comes back by itself. It is for learning the algorithm by heart; with *Piece only* you do it from memory. If you close the app halfway, it goes on with the same algorithm.
-- **Recognize:** the cube shows a case from one of the lessons and you choose which one it is among 2 or 3 options (where the white sticker points, which way the edge goes up, the yellow shape on top…). Then the app shows that case's turns.
+- **Recognize:** the cube shows a case from one of the lessons and you choose which one it is among 2 or 3 options (where the white sticker points, which way the edge goes up, the yellow shape on top…). Then the app shows that case's turns. You can turn the cube to look; where an answer names a side, it comes back to the question's view when you let go. The score is kept.
 
 #### The 7 stages
 

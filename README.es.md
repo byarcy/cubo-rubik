@@ -12,7 +12,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![versión](https://img.shields.io/badge/versión-0.55-ff2e97)
+![versión](https://img.shields.io/badge/versión-0.56-ff2e97)
 ![funciona sin conexión](https://img.shields.io/badge/sin_conexión-PWA-00e5ff)
 ![sin dependencias](https://img.shields.io/badge/dependencias-0-8b5cf6)
 ![idiomas](https://img.shields.io/badge/idiomas-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -47,7 +47,7 @@ Para aprender el **método por capas**, el de principiantes, dividido en 7 etapa
 - **Lección 3 · Segunda capa:** empieza con la capa blanca hecha. Cada arista del medio sube desde la capa amarilla: giras esa capa hasta dejar la arista debajo del centro de su color del costado, y entra hacia la derecha o hacia la izquierda con 8 giros. Si una arista está en la capa del medio pero mal puesta o volteada, esos mismos 8 giros primero la bajan.
 - **Lecciones 4 a 6 · Última capa:** como en la guía, el cubo se da vuelta (amarillo arriba) y cada lección usa un algoritmo, que la app muestra desde el lado que haga falta: **4 · Cruz amarilla** (6 giros: la figura amarilla pasa de punto a L, a línea y a cruz), **5 · Aristas amarillas** (7 giros: cambia dos aristas de lugar para que cada una quede sobre su centro) y **6 · Esquinas amarillas** (8 giros: mueve tres esquinas alrededor de la que ya está en su sitio).
 - **Lección 7 · Girar esquinas:** el último paso de la guía. Siempre la misma cara hacia ti y el mismo sitio (adelante, arriba, a la derecha): `R' D' R D` dos veces gira la esquina que está ahí, y solo se gira la capa de arriba para traer la siguiente. Mientras tanto el resto del cubo se ve desarmado, como avisa la guía; la app lo explica, deja la vista quieta y la barra de etapas no baja, y al final el cubo vuelve solo.
-- **Blanco arriba, después amarillo arriba:** como en las guías, el cubo se muestra con el blanco arriba en las dos primeras capas y dado vuelta para la última. Gira solo para dejar de frente las caras que toca mover, pero respeta la vista que tú elijas con los dedos o con el botón del cubo. Para la capa de abajo, que no se ve desde arriba, la flecha se pega en la fila de abajo de las caras visibles.
+- **Blanco arriba, después amarillo arriba:** como en las guías, el cubo se muestra con el blanco arriba en las dos primeras capas y dado vuelta para la última. Gira solo para dejar de frente las caras que toca mover, pero respeta la vista que tú elijas con los dedos o con el botón del cubo. Para una capa cuya cara no se ve (la de abajo, o una de atrás), las flechas se pegan en su fila de las caras visibles de alrededor.
 - **Pieza en foco:** la pieza que toca se ilumina y el resto del cubo se atenúa. Un marco rosa señala su hueco.
 - **Flecha sobre el cubo:** la cara que debes girar muestra una flecha con el sentido del giro, y debajo aparecen los giros en letras para ir aprendiendo la notación.
 - **Te corrige, sin castigar rutas válidas:** si giras otra cara a mitad de un paso, te pide deshacerla. Pero si el paso se puede resolver por otro camino igual de bueno (girar la capa al otro lado, o tratar una pieza de la diagonal por la cara de al lado), lo acepta y sigue contigo por ese camino. Todo lo mide contra los centros: si una capa del medio o dos capas los movieron, calcula el paso con el cubo sostenido así. Si un paso se desarma, en el nivel guiado muestra el giro que deshace el último tuyo.
@@ -55,7 +55,7 @@ Para aprender el **método por capas**, el de principiantes, dividido en 7 etapa
 - **Tres niveles de ayuda:** *Guiado* (pieza, hueco, flecha y giros), *Solo la pieza* (pieza y hueco, sin giros) y *Sin ayuda* (solo te avisa cuando la capa está completa), que se eligen en la lista de lecciones. Con menos ayuda, mientras un algoritmo desarma por unos giros la parte resuelta, la app espera en vez de reclamar.
 - **Armado completo:** un cubo mezclado normal, armado con las siete etapas. La ayuda solo llega si la pides: cada toque de **PISTA** muestra un poco más del paso actual (qué pieza → a dónde va, o qué caso es en la última capa → los giros, guiados). Al final dice cuántas pistas usaste. Es el puente hacia el Reto.
 - **Repetir:** desde el cubo armado, un algoritmo del método una y otra vez. El cubo se desarma y, tras unas repeticiones (6 en la mayoría), vuelve solo. Sirve para aprender el algoritmo de memoria; con *Solo la pieza* lo haces sin ver los giros. Si cierras la app a mitad, sigue con el mismo algoritmo.
-- **Reconocer:** el cubo muestra un caso de alguna lección y eliges cuál es entre 2 o 3 opciones (hacia dónde apunta el blanco, hacia qué lado sube la arista, la forma amarilla de arriba…). Después la app muestra los giros de ese caso.
+- **Reconocer:** el cubo muestra un caso de alguna lección y eliges cuál es entre 2 o 3 opciones (hacia dónde apunta el blanco, hacia qué lado sube la arista, la forma amarilla de arriba…). Después la app muestra los giros de ese caso. Puedes girar el cubo para mirar; donde una respuesta nombra un lado, vuelve a la vista de la pregunta al soltarlo. El puntaje se guarda.
 
 #### Las 7 etapas
 
