@@ -1,0 +1,9 @@
+# Cloudflare Worker "cubo": sends the app's visits on to GoatCounter (see README.md).
+# Only used to deploy from a terminal (npx wrangler deploy); deploying from the web dashboard doesn't need it.
+name = "cubo"
+main = "index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# The secret GOATCOUNTER_TOKEN is never kept here: add it in the dashboard (the Worker's Settings → Variables and
+# Secrets) or with: npx wrangler secret put GOATCOUNTER_TOKEN

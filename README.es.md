@@ -12,7 +12,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![versión](https://img.shields.io/badge/versión-0.51-ff2e97)
+![versión](https://img.shields.io/badge/versión-0.52-ff2e97)
 ![funciona sin conexión](https://img.shields.io/badge/sin_conexión-PWA-00e5ff)
 ![sin dependencias](https://img.shields.io/badge/dependencias-0-8b5cf6)
 ![idiomas](https://img.shields.io/badge/idiomas-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -84,6 +84,7 @@ Botón junto al título para cambiar entre 3×3 y 2×2 en el Reto. Cada tamaño 
 - Arrastra fuera del cubo para girarlo entero. Con dos dedos, moverlos gira el cubo y rotarlos lo gira en la pantalla, como una perilla, desde cualquier posición; el recuadro de la esquina muestra el lado que no ves.
 - **Ayuda:** cómo se usa la app, la notación con un dibujo de cada giro como en las guías (U mueve la fila de arriba a la izquierda, R la columna derecha hacia arriba…, y también M, r, x…) y una hoja de **Algoritmos**: todos los algoritmos del método elegido, etapa por etapa, escritos como la guía sostiene el cubo, con sus grupos, cuándo usarlos y desde qué lado y, en la última capa, un *antes → después* visto desde arriba.
 - Tu avance se guarda solo, en tu navegador (el avance guardado por versiones anteriores se conserva). Un cubo guardado que no puede existir (un guardado dañado) no se carga: ese modo empieza armado y la app lo avisa.
+- **Contador de visitas:** la app cuenta las visitas con [GoatCounter](https://www.goatcounter.com), sin cookies ni datos personales: la dirección IP solo sirve para distinguir visitantes únicos y países, y no se guarda. Las visitas pasan por un pequeño Worker de Cloudflare de la app (`worker/`), así que se cuentan aunque haya un bloqueador de anuncios.
 - Hay un secreto escondido para quien resuelva el cubo. 😉
 
 ---
@@ -125,12 +126,15 @@ Funciona en el navegador y también se puede **instalar como app**. Una vez inst
 | `locales/languages.json` | La lista de idiomas disponibles |
 | `locales/en.json`, `locales/es.json` | Los textos de cada idioma (un JSON plano por idioma) |
 | `sw.js` | Service worker: guarda la app para usarla sin conexión |
+| `v.js` | El script del contador de visitas: el `count.js` oficial de GoatCounter, sin cambios |
+| `worker/` | El Worker de Cloudflare que pasa las visitas a GoatCounter (`worker/README.md` explica cómo desplegarlo, en inglés) |
 | `manifest.webmanifest` | Datos para instalarla como app |
 | `orbitron.woff` | Fuente de los títulos |
 | `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | Íconos |
 | `tests/cube.test.js` | Prueba sin navegador de la lógica del cubo por sí sola: identidades de un cubo real, notación, cubos válidos e imposibles, guardados viejos |
 | `tests/lessons.test.js` | Prueba sin navegador: resuelve cientos de ejercicios de cada lección registrada |
 | `tests/i18n.test.js` | Prueba sin navegador: cada idioma está completo y es coherente |
+| `tests/worker.test.js` | Prueba sin navegador del Worker del contador: de qué sitios acepta visitas y qué envía a GoatCounter |
 | `TODO.md` | Lo que falta: lecciones, otros métodos e idiomas |
 | `screenshots/` | Imágenes de este README |
 
@@ -150,9 +154,10 @@ Luego abre `http://localhost:8123`. Con `?debug=true` al final, mezclar desorden
 node tests/cube.test.js
 node tests/lessons.test.js
 node tests/i18n.test.js
+node tests/worker.test.js
 ```
 
-La primera revisa la lógica del cubo con hechos que cumple cualquier cubo real (cada cara girada cuatro veces da el mismo cubo, `R U R' U'` vuelve tras 6 repeticiones, `M` es `R L' x'`…) y que un cubo imposible se rechace. La segunda recorre todas las lecciones que existan, así que sirve también para las que se agreguen. La tercera recorre todos los idiomas de `locales/` y además comprueba que una traducción no pueda meter código en la página.
+La primera revisa la lógica del cubo con hechos que cumple cualquier cubo real (cada cara girada cuatro veces da el mismo cubo, `R U R' U'` vuelve tras 6 repeticiones, `M` es `R L' x'`…) y que un cubo imposible se rechace. La segunda recorre todas las lecciones que existan, así que sirve también para las que se agreguen. La tercera recorre todos los idiomas de `locales/` y además comprueba que una traducción no pueda meter código en la página. La cuarta prueba el Worker del contador de visitas contra un GoatCounter falso.
 
 ### Agregar un idioma
 

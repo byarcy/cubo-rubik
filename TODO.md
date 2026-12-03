@@ -94,6 +94,13 @@ Done: English is the main language and Spanish is the first translation (v0.34).
 - [ ] README: the English one is the main one; add `README.pt.md` and `README.fr.md` together with those languages.
 - [ ] The installed-app name and description (`manifest.webmanifest`) are static, so they stay in English.
 
+## Visit counter
+
+Done (v0.52): visits are counted even with an ad blocker. GoatCounter's script is kept with the app (`v.js`, the
+official `count.js` unchanged) and sends each visit to our Cloudflare Worker (`worker/`), which records it with
+GoatCounter's API, with the visitor's browser, language and IP address (for unique visitors and countries).
+- [ ] A few days after publishing, check in GoatCounter that visits show countries, languages and unique visitors.
+
 ## Offline and weak connections
 
 - [ ] **Bad connection (not offline):** the service worker always asks the network first, with no time limit. In airplane mode the app opens at once from the cache, but on a connection that exists and doesn't answer (Wi-Fi without internet) it waits for the network and can take long to open. Fix: give the network a short time limit (for example 3 seconds) and fall back to the cache, or serve the cache first and update in the background.

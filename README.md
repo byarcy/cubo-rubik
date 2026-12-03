@@ -12,7 +12,7 @@ Race the clock in Challenge mode and learn the layer-by-layer method, stage by s
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![version](https://img.shields.io/badge/version-0.51-ff2e97)
+![version](https://img.shields.io/badge/version-0.52-ff2e97)
 ![works offline](https://img.shields.io/badge/offline-PWA-00e5ff)
 ![no dependencies](https://img.shields.io/badge/dependencies-0-8b5cf6)
 ![languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -84,6 +84,7 @@ A button next to the title switches between 3×3 and 2×2 in Challenge. Each siz
 - Drag outside the cube to rotate it as a whole. With two fingers, moving them rotates the cube and twisting them turns it on the screen, like a knob, from any position; the box in the corner shows the side you can't see.
 - **Help:** how to use the app, the notation with a drawing of each turn as the guides draw it (U moves the top row to the left, R the right column up…, and also M, r, x…), and an **Algorithms** sheet: every algorithm of the chosen method, stage by stage, written the way the guide holds the cube, with its groups, when to use it and from which side and, for the last layer, a *before → after* seen from above.
 - Your progress is saved on its own, in your browser (progress saved by older versions is kept). A saved cube that can't exist (a damaged save) is not loaded: that mode starts solved and the app says so.
+- **Visit counter:** the app counts visits with [GoatCounter](https://www.goatcounter.com), with no cookies and no personal data: the IP address only tells unique visitors and countries apart, and it is not kept. The visits go through a small Cloudflare Worker of the app (`worker/`), so they are counted even with an ad blocker.
 - There is a secret hidden for whoever solves the cube. 😉
 
 ---
@@ -125,12 +126,15 @@ It works in the browser and it can also be **installed as an app**. Once install
 | `locales/languages.json` | The list of available languages |
 | `locales/en.json`, `locales/es.json` | The texts of each language (one plain JSON file per language) |
 | `sw.js` | Service worker: keeps the app for offline use |
+| `v.js` | The visit counter's script: GoatCounter's official `count.js`, unchanged |
+| `worker/` | The Cloudflare Worker that passes the visits on to GoatCounter (`worker/README.md` says how to deploy it) |
 | `manifest.webmanifest` | Data to install it as an app |
 | `orbitron.woff` | Font of the titles |
 | `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | Icons |
 | `tests/cube.test.js` | Browser-free test of the cube logic on its own: identities of a real cube, notation, valid and impossible cubes, old saves |
 | `tests/lessons.test.js` | Browser-free test: solves hundreds of exercises of every registered lesson |
 | `tests/i18n.test.js` | Browser-free test: every language is complete and consistent |
+| `tests/worker.test.js` | Browser-free test of the visit counter's Worker: which sites it takes visits from and what it sends to GoatCounter |
 | `TODO.md` | What is missing: lessons, other methods and languages |
 | `screenshots/` | Images for this README |
 
@@ -150,9 +154,10 @@ Then open `http://localhost:8123`. With `?debug=true` at the end, scrambling mes
 node tests/cube.test.js
 node tests/lessons.test.js
 node tests/i18n.test.js
+node tests/worker.test.js
 ```
 
-The first one checks the cube logic with facts any real cube obeys (each face turned four times gives the same cube, `R U R' U'` comes back after 6 repetitions, `M` is `R L' x'`…) and that a cube that can't exist is refused. The second one goes through every lesson that exists, so it also works for the ones that get added. The third one goes through every language in `locales/` and also checks that translations can't inject markup.
+The first one checks the cube logic with facts any real cube obeys (each face turned four times gives the same cube, `R U R' U'` comes back after 6 repetitions, `M` is `R L' x'`…) and that a cube that can't exist is refused. The second one goes through every lesson that exists, so it also works for the ones that get added. The third one goes through every language in `locales/` and also checks that translations can't inject markup. The fourth one runs the visit counter's Worker against a fake GoatCounter.
 
 ### Adding a language
 
