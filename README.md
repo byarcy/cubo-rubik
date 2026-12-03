@@ -12,7 +12,7 @@ Race the clock in Challenge mode and learn the layer-by-layer method, stage by s
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![version](https://img.shields.io/badge/version-0.52-ff2e97)
+![version](https://img.shields.io/badge/version-0.53-ff2e97)
 ![works offline](https://img.shields.io/badge/offline-PWA-00e5ff)
 ![no dependencies](https://img.shields.io/badge/dependencies-0-8b5cf6)
 ![languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -36,7 +36,7 @@ Race the clock in Challenge mode and learn the layer-by-layer method, stage by s
 ## ✨ What you can do
 
 ### ⏱️ Challenge
-Scramble the cube and solve it against the clock. The time starts with your first turn, counts your moves and keeps your best time. You can pause it.
+Scramble the cube and solve it against the clock. The time starts with your first turn, counts your moves and keeps your best time. You can pause it, and it pauses by itself when you leave the app.
 
 ### 🧭 Practice
 To learn the **layer-by-layer method**, the beginner one, split into 7 stages.
@@ -73,7 +73,7 @@ To learn the **layer-by-layer method**, the beginner one, split into 7 stages.
 English and Spanish for now. The app picks the language of your browser (English if it doesn't have yours) and you can change it in **Help**. Adding a language is just adding a translation file: see [Adding a language](#adding-a-language).
 
 ### 🧊 2×2 cube
-A button next to the title switches between 3×3 and 2×2 in Challenge. Each size keeps its own cube, time and record. Practice uses the 3×3.
+A button next to the title switches between 3×3 and 2×2 in Challenge. Each size keeps its own cube, time and record. On the 2×2 the turns menu has the faces and the whole cube (it has no middle layers). Practice uses the 3×3.
 
 ### And also
 - **Looks:** at the bottom of **Help**, three pictures choose the look of the cube: the classic cube with stickers; stickerless, made to look like a real one (matte colored plastic, a white light, shade in the gaps between pieces and the real shape of its pieces); or a sphere, the same puzzle cut out of a ball (corners show three colors and edges two, as on a real puzzle ball). Everything works the same with all three, and the choice is saved.

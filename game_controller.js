@@ -175,7 +175,8 @@ function afterMoves(){
   if(armed&&nowSolved&&hist.length>0){armed=false;earned=true;justSolved=true;}
   if(!nowSolved)earned=false;
   let rec=false;
-  if(mode==='challenge'&&challenge.state==='running'&&nowSolved){
+  // (paused too: a turn made just before the pause, for example right before leaving the app, ends after it)
+  if(mode==='challenge'&&(challenge.state==='running'||challenge.state==='paused')&&nowSolved){
     challenge.base=challengeTime();challenge.state='done';
     if(challenge.best==null||challenge.base<challenge.best){challenge.best=challenge.base;rec=true;}
   }
@@ -350,6 +351,8 @@ function startQuiz(){
   const box=$('quizOptions');box.textContent='';
   if(!lessonDef().quiz)return;
   const q=lessonDef().step();
+  // (no case: none could be prepared; the button for a new exercise tries again)
+  if(!q.options)return;
   practice.quiz={answer:q.answer,options:q.options,chosen:null};
   for(const kind of q.options){
     const b=document.createElement('button');b.dataset.kind=kind;b.textContent=tr('case.'+kind);
@@ -780,11 +783,19 @@ let savedOk=true;
 function setSaved(ok){savedOk=ok;const e=$('saved');e.setAttribute('aria-label',tr(ok?'saved.yes':'saved.no'));e.style.opacity=ok?'1':'0.3';}
 // Each size (3×3 and 2×2) keeps its own cube, step, time and record
 const other={2:null,3:null};
-function challengeSave(){return {state:challenge.state==='running'?'paused':(challenge.state==='scrambling'?'idle':challenge.state),base:challengeTime(),moves:challenge.moves,best:challenge.best};}
+// (in the middle of a scramble the cube is saved already scrambled, see snapshotAhead: so it is saved as ready)
+function challengeSave(){return {state:challenge.state==='running'?'paused':(challenge.state==='scrambling'?'ready':challenge.state),base:challengeTime(),moves:challenge.moves,best:challenge.best};}
 function challengeLoad(r){challenge.state=r&&r.state||'idle';challenge.base=r&&r.base||0;challenge.moves=r&&r.moves||0;challenge.best=r&&r.best!=null?r.best:null;}
+// The cube to save: as it will be once the turns still in the queue are made (the turn on screen already counts: each
+// quarter turn reaches the cube logic as its animation starts). That way the saved cube always goes with the saved
+// history and move count, even when the app is closed in the middle of some turns.
+function snapshotAhead(){
+  if(!queue.length)return snapshot();
+  return CUBE.withSnapshot(()=>{for(const q of queue)CUBE.quarter(q.f,q.d);return snapshot();});
+}
 function save(){
   try{
-    modeStates[mode]=snapshot();
+    modeStates[mode]=snapshotAhead();
     const d={v:1,sz:CUBE.size,skin:G.skin,alt:other[CUBE.size===3?2:3],mode,hist:hist.slice(-300),view:G.getView(),tipDone,states:modeStates,challenge:challengeSave(),practice:{method:practice.method,lesson:practice.lesson,level:practice.level,completed:practice.completed}};
     localStorage.setItem(KEY,JSON.stringify(d));setSaved(true);
   }catch(e){setSaved(false);}
@@ -859,7 +870,7 @@ function setSize(n){
   if(challenge.state==='running'){challenge.base=challengeTime();challenge.state='paused';}
   other[size]={states:modeStates,challenge:challengeSave()};
   const o=other[n]||{};other[n]=null;
-  CUBE.size=n;cancelPress();buildCube();
+  CUBE.size=n;cancelPress();buildCube();fillTurns();
   modeStates=o.states||{challenge:null,practice:null};challengeLoad(o.challenge);
   applySnap(modeStates[mode]);hist=[];earned=false;armed=!isSolved();
   updateUI();save();
@@ -922,7 +933,6 @@ function switchMethod(id){
   practice.method=id;practice.lesson=method().lessons[0];
   buildPicker();algSheet();newExercise();
 }
-buildPicker();
 $('lessonPick').onclick=()=>openPicker(!pickerOpen);
 $('pClose').onclick=()=>openPicker(false);
 $('hintBtn').onclick=askHint;
@@ -1025,23 +1035,33 @@ addEventListener('popstate',()=>{
   if(drawerOpen){openDrawer(false);armBack();return;}
   showTipFor($('stage'),tr('msg.backAgain'),2500);
 });
-// The turns menu: faces, two layers, and the middle layers with the whole cube (one row per direction)
+// The turns menu: faces, two layers, and the middle layers with the whole cube (one row per direction).
+// The 2×2 has no middle layers: no M, E or S (they would turn nothing), and no "two layers" (here r would only turn R,
+// while on a real 2×2 Rw turns both layers, the whole cube); its last tab has only the turns of the whole cube.
 const TURN_GROUPS={faces:'RLUDFB',wide:'rludfb',middle:'MESxyz'};
 let turnGroup='faces';
 function fillTurns(){
+  const small=CUBE.size===2;
+  if(small&&turnGroup==='wide')turnGroup='faces';
+  const letters=[...TURN_GROUPS[turnGroup]].filter(f=>!small||!'MES'.includes(f));
   const mg=$('turnGrid');mg.textContent='';
+  mg.style.gridTemplateColumns='repeat('+letters.length+',minmax(0,1fr))';
   [['',1,''],["'",-1,' p'],['2',2,' d']].forEach(([suf,n,cls])=>{
-    for(const f of TURN_GROUPS[turnGroup]){
+    for(const f of letters){
       const b=document.createElement('button');
       b.className='mv'+cls;b.textContent=f+suf;
       b.onclick=()=>userTurnView(f,n);
       mg.appendChild(b);
     }
   });
-  document.querySelectorAll('#turnTabs button').forEach(b=>b.classList.toggle('on',b.dataset.turns===turnGroup));
+  const tabs=$('turnTabs');
+  tabs.style.gridTemplateColumns='repeat('+(small?2:3)+',minmax(0,1fr))';
+  tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.turns===turnGroup));
+  tabs.querySelector('[data-turns="wide"]').hidden=small;
+  const mid=tabs.querySelector('[data-turns="middle"]');
+  mid.dataset.i18n=small?'turns.cube':'turns.middle';mid.textContent=small?tr('turns.cube'):tr('turns.middle');
 }
 document.querySelectorAll('#turnTabs button').forEach(b=>b.onclick=()=>{turnGroup=b.dataset.turns;fillTurns();});
-fillTurns();
 // Language selector (in the help): one option per language in locales/languages.json; on change everything is repainted
 {
   const sel=$('langSel');
@@ -1101,14 +1121,19 @@ function sheetHTML(){
   }
   return h;
 }
-algSheet();
 document.addEventListener('keydown',e=>{
   if(helpOpen){if(e.key==='Escape')$('hClose').click();return;}
   if(e.key==='Escape'&&drawerOpen)openDrawer(false);
   if(e.key==='Escape'&&pickerOpen)openPicker(false);
 });
 window.addEventListener('pagehide',save);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+// Leaving the app (another app, the screen locked) pauses the Challenge: the clock doesn't count the time away, and on
+// coming back the cube waits hidden until you resume
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  if(challenge.state==='running'){challenge.base=challengeTime();challenge.state='paused';updateUI();}
+  save();
+});
 
 // ================= Easter egg =================
 let armed=false,earned=false,showcase=false,exploded=false,resetAnim=null,press=null,lastTouch=0,rearmAnim=null,sparks=null,inflow=null;
@@ -1396,6 +1421,9 @@ function eggFrame(now,dt){
   // very faint π that blinks slowly, only with the cube solved by you
   const target=(earned&&isSolved()&&!exploded)?0.15*(0.5-0.5*Math.cos(now*2*Math.PI/6500)):0;
   for(const m of piMats)m.opacity+=(target-m.opacity)*Math.min(1,dt/200);
+  // a turn started while holding the π (with another finger, on a button): the charge stops, so the cube never bursts
+  // in the middle of a turn
+  if(press&&(busy||queue.length||scrambling))cancelPress();
   if(press){
     const el=now-press.t0;
     if(el>500){
@@ -1489,6 +1517,8 @@ function loop(now){
 // ================= Start =================
 try{buildCube();if(!load()){CUBE.resetLogic();syncFromLogic();}armed=!isSolved();skinButtons();}
 catch(e){showErr(tr('err.load',{msg:e.message}));try{CUBE.resetLogic();syncFromLogic();}catch(_){}}
+// (after loading: the lesson list and the Algorithms sheet are the saved method's, and the turns menu the saved size's)
+try{buildPicker();algSheet();fillTurns();}catch(e){showErr(tr('err.runtime',{msg:e.message}));}
 try{resize();}catch(e){showErr(tr('err.runtime',{msg:e.message}));}
 try{updateUI();}catch(e){showErr(tr('err.runtime',{msg:e.message}));}
 if(badSave)setTimeout(()=>showTipFor($('stage'),tr('err.badSave'),5000),400);

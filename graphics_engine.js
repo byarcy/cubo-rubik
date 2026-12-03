@@ -716,6 +716,9 @@ const renderer=new M3.WebGLRenderer({antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.autoClear=false;
 stage.insertBefore(renderer.domElement,stage.firstChild);
+// The phone can take the drawing context away (for example with the app in the background): when it gives it back,
+// the cube is drawn again at once, not on the next touch
+renderer.domElement.addEventListener('webglcontextrestored',()=>markDirty(),false);
 const canvas=renderer.domElement;
 const scene=new M3.Scene();
 const CAM=new M3.Vector3(...LOOK.camera.pos);
@@ -1136,6 +1139,8 @@ const MINI=96;
 function resize(){
   markDirty();
   const w=stage.clientWidth,h=stage.clientHeight;
+  // (with no room, for example hidden for a moment, it stays as it was: a size of 0 would break the camera)
+  if(!w||!h)return;
   renderer.setSize(w,h,false);
   camera.aspect=w/h;
   const k=Math.max(camera.aspect<1.3?1.07:1,0.95/camera.aspect);

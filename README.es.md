@@ -12,7 +12,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![versión](https://img.shields.io/badge/versión-0.52-ff2e97)
+![versión](https://img.shields.io/badge/versión-0.53-ff2e97)
 ![funciona sin conexión](https://img.shields.io/badge/sin_conexión-PWA-00e5ff)
 ![sin dependencias](https://img.shields.io/badge/dependencias-0-8b5cf6)
 ![idiomas](https://img.shields.io/badge/idiomas-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -36,7 +36,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 ## ✨ Qué puedes hacer
 
 ### ⏱️ Reto
-Mezcla el cubo y resuélvelo contra el reloj. El tiempo empieza con tu primer giro, cuenta tus movimientos y guarda tu mejor marca. Puedes pausarlo.
+Mezcla el cubo y resuélvelo contra el reloj. El tiempo empieza con tu primer giro, cuenta tus movimientos y guarda tu mejor marca. Puedes pausarlo, y se pausa solo cuando sales de la app.
 
 ### 🧭 Práctica
 Para aprender el **método por capas**, el de principiantes, dividido en 7 etapas.
@@ -73,7 +73,7 @@ Para aprender el **método por capas**, el de principiantes, dividido en 7 etapa
 Por ahora, inglés y español. La app toma el idioma de tu navegador (inglés si no tiene el tuyo) y lo puedes cambiar en **Ayuda**. Agregar un idioma es agregar un archivo de traducción: ver [Agregar un idioma](#agregar-un-idioma).
 
 ### 🧊 Cubo 2×2
-Botón junto al título para cambiar entre 3×3 y 2×2 en el Reto. Cada tamaño guarda su propio cubo, tiempo y récord. La Práctica usa el 3×3.
+Botón junto al título para cambiar entre 3×3 y 2×2 en el Reto. Cada tamaño guarda su propio cubo, tiempo y récord. En el 2×2 el menú de giros tiene las caras y el cubo entero (no tiene capas del medio). La Práctica usa el 3×3.
 
 ### Y además
 - **Aspecto:** al final de **Ayuda**, tres imágenes eligen el aspecto del cubo: el clásico con stickers; sin stickers, hecho para parecerse a uno real (plástico de color mate, luz blanca, sombra en las ranuras entre piezas y la forma real de sus piezas); o una esfera, el mismo rompecabezas recortado en forma de bola (las esquinas muestran tres colores y las aristas dos, como en las esferas reales). Todo funciona igual con los tres, y la elección se guarda.

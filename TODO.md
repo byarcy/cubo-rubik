@@ -106,6 +106,23 @@ GoatCounter's API, with the visitor's browser, language and IP address (for uniq
 - [ ] **Bad connection (not offline):** the service worker always asks the network first, with no time limit. In airplane mode the app opens at once from the cache, but on a connection that exists and doesn't answer (Wi-Fi without internet) it waits for the network and can take long to open. Fix: give the network a short time limit (for example 3 seconds) and fall back to the cache, or serve the cache first and update in the background.
 - [ ] Confirm on a real phone with the app installed: open it once online, close it, turn on airplane mode and open it again (it was checked in a desktop browser with the server off, v0.35).
 
+## Code review fixes
+
+Done (v0.53), from a review of the code:
+- Leaving the app pauses the Challenge (before, only the save said paused, and the clock kept counting the time away).
+  A last turn that ends after the pause still finishes the solve.
+- The saved cube includes the turns still waiting in the queue, so it always matches the saved history and move count;
+  a scramble cut short is saved finished, as ready.
+- The 2×2 turns menu has no M, E, S (they turned nothing but started the clock) and no "two layers" (r only turned R);
+  its last tab is "Whole cube" (x, y, z).
+- The lesson list, the Algorithms sheet and the turns menu are built after loading, with the saved method and size.
+- The cube is drawn again as soon as the phone gives back the drawing context; a size of 0 no longer breaks the camera.
+- Holding the π while a turn starts (another finger on a button) stops the charge, so the cube never bursts mid-turn.
+- Recognize doesn't fail if no case could be prepared.
+
+Left as it is, on purpose: the app always opens in Challenge (Practice keeps its cube, not its undo history). Not done:
+checking that a scramble doesn't end solved (about one in millions on the 2×2).
+
 ## Pending checks
 
 - [ ] Check on a real phone: a few lessons, the 2×2, and dragging a middle row with a finger (in the browser pane, with a mouse, the turns menu groups, x, dragging the middle column, Undo and the drawings of Help · Notation were checked, v0.43).
