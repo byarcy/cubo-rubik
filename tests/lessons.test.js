@@ -106,39 +106,104 @@ function quizLesson(name,L){
   console.log((errors?'✗':'✓')+' '+name+': '+N+' cases '+JSON.stringify(seen));
 }
 
-// Another way: when you leave the plan of a guided step, the coach looks at the cube (COACH.mark, where and settled).
+// The referee: when you leave the plan of a guided step, the coach looks at the cube (COACH.mark, judge and settled).
 // From the cube where step «e» starts, it requires that:
-//   · following the plan, the cube is always where the plan says;
-//   · the same turn made another way (three quarter turns the other way, two opposite faces in the other order) leaves
-//     you on the plan, at the same turn;
+//   · following the plan, the referee says you are on it, at that turn (or that the step's goal is already reached);
+//   · the same turn made another way (three quarter turns the other way, two opposite faces in the other order, the two
+//     layers that equal it) or by another amount (a half turn instead of a quarter, or the other way): the referee gives
+//     a way on, and following it ends the step;
+//   · no turn as good as the plan's is turned down: a few turns before the end of a step that places a piece or takes
+//     one down, every face turn after which that can still be done within the plan's turns (found by trying every
+//     turn) gets a way on with no more turns than that, and following it ends the step;
 //   · after leaving the plan with a few turns of any kind, if nothing that was in place is lost and the piece of the step
 //     is in its place, the coach accepts it (it never answers "broken" there). Only for steps that place a piece: in
 //     the others the lesson itself says what a tidy cube is (lesson 7 takes the cube apart on purpose).
 // Now and then the exercise goes on from one of those accepted cubes: the lesson must end all the same (returns true).
 const FACE_TURNS=['U','D','R','L','F','B'].flatMap(f=>[1,-1,2].map(n=>({f,n})));
+const isInverse=(a,b)=>a.f===b.f&&(b.n===2?a.n===2:a.n===-b.n);
+// The goal of a step, by its case (written here again, as the guides say it): a piece goes in → that piece in its place;
+// a piece goes down → that piece in the yellow layer (the layer of the yellow center); both without losing anything
+// that was in place. null for the other cases.
+const PUT_IN=/^(crossUp|crossFlipped|cornerRight|cornerFront|cornerOut|secondRight|secondLeft)$/,TAKE_DOWN=/^(crossTake|crossMiddle|take|secondTake)$/;
+function goalOf(e,held){
+  const keep=()=>held.every(CUBE.pieceSolved);
+  const down=id=>{const y=CUBE.byId['0,-1,0'][0].p,p=CUBE.byId[id][0].p;return p[0]*y[0]+p[1]*y[1]+p[2]*y[2]===1;};
+  if(!e.id)return null;
+  if(PUT_IN.test(e.kind))return ()=>keep()&&CUBE.pieceSolved(e.id);
+  if(TAKE_DOWN.test(e.kind))return ()=>keep()&&down(e.id);
+  return null;
+}
+// Can goal be reached in d face turns or fewer, without starting with face «last»?
+function reach(goal,d,last){
+  if(goal())return true;
+  if(!d)return false;
+  for(const t of FACE_TURNS){if(t.f===last)continue;if(CUBE.withSnapshot(()=>{COACH.apply([t]);return reach(goal,d-1,t.f);}))return true;}
+  return false;
+}
+// Follows the way the referee gave (r) after «used» turns: true if the referee then says the step is done
+function follow(mk,r,used){
+  if(!r)return false;
+  if(r.done)return true;
+  const rest=r.plan.slice(r.i);
+  if(!rest.length)return false;
+  COACH.apply(rest);
+  const z=COACH.judge(mk,used+rest.length,rest[rest.length-1]);
+  return !!z&&!!z.done;
+}
 function otherWay(name,L,e,current,stats){
   const P=e.plan,mk=COACH.mark(name,e),start=CUBE.snapshot();
-  const back=()=>CUBE.applySnap(start);
+  const back=()=>CUBE.applySnap(start),txt=CUBE.seqText,say=m=>fail(name,'case "'+e.kind+'" ('+txt(P)+'): '+m);
   for(let j=0;j<=P.length;j++){
     back();COACH.apply(P.slice(0,j));
-    const w=COACH.where(mk,P);
-    if(w!==j){fail(name,'case "'+e.kind+'": after '+j+' turns of '+CUBE.seqText(P)+' the cube is said to be at turn '+w);break;}
+    const r=COACH.judge(mk,j,P[j-1]);
+    const ok=!!r&&(r.done?j>0:r.i===j&&txt(r.plan)===txt(P));
+    if(!ok){say('after '+j+' of its turns the referee says '+JSON.stringify(r&&{i:r.i,plan:r.plan&&txt(r.plan),done:r.done}));break;}
   }
-  // a quarter turn as three the other way
+  // the same turn made another way, or by another amount: the referee must give a way on that ends the step
+  const sameTurn=(i,turns,what)=>{
+    back();COACH.apply([...P.slice(0,i),...turns]);
+    const used=i+turns.length,r=COACH.judge(mk,used,turns[turns.length-1]);
+    if(!follow(mk,r,used))say(what+' ('+txt(turns)+' instead of '+txt([P[i]])+') gets no way on');
+    stats.same++;
+  };
   const quarters=P.map((m,i)=>i).filter(i=>P[i].n!==2);
   if(quarters.length){
     const i=quarters[rand(quarters.length)],m={f:P[i].f,n:-P[i].n};
-    back();COACH.apply([...P.slice(0,i),m,m,m]);
-    if(COACH.where(mk,P)!==i+1)fail(name,'case "'+e.kind+'": '+CUBE.seqText([m,m,m])+' instead of '+CUBE.seqText([P[i]])+' is not seen as the same turn');
-    stats.same++;
+    sameTurn(i,[m,m,m],'three quarter turns the other way');
+    sameTurn(i,[rand(2)?m:{f:P[i].f,n:2}],'another amount');
   }
-  // two opposite faces in the other order
   const pairs=P.map((m,i)=>i).filter(i=>i+1<P.length&&CUBE.OPP[P[i].f]===P[i+1].f);
   if(pairs.length){
     const i=pairs[rand(pairs.length)];
     back();COACH.apply([...P.slice(0,i),P[i+1],P[i]]);
-    if(COACH.where(mk,P)!==i+2)fail(name,'case "'+e.kind+'": '+CUBE.seqText([P[i+1],P[i]])+' instead of '+CUBE.seqText([P[i],P[i+1]])+' is not seen as the same');
+    const r=COACH.judge(mk,i+2,P[i]);
+    if(!follow(mk,r,i+2))say(txt([P[i+1],P[i]])+' instead of '+txt([P[i],P[i+1]])+' gets no way on');
     stats.same++;
+  }
+  // (two layers: r turns like R, and against the centers it is L with the whole cube turned)
+  {const i=rand(P.length);sameTurn(i,[{f:CUBE.OPP[P[i].f].toLowerCase(),n:P[i].n}],'two layers');}
+  // every turn as good as the plan's, a few turns before its end (in one step out of ten, four)
+  const goal=goalOf(e,mk.held);
+  if(goal){
+    const near=P.map((m,i)=>i).filter(i=>P.length-i<=(Math.random()<0.1?4:3));
+    if(near.length){
+      const i=near[rand(near.length)],left=P.length-i-1;
+      back();COACH.apply(P.slice(0,i));
+      for(const t of FACE_TURNS){
+        // (the plan's turn, a half turn made as two quarters and a step back are followed by their letters)
+        if(t.f===P[i].f&&(t.n===P[i].n||P[i].n===2)||i>0&&isInverse(t,P[i-1]))continue;
+        const bad=CUBE.withSnapshot(()=>{
+          COACH.apply([t]);
+          if(!reach(goal,left,t.f))return null;
+          stats.good++;
+          const r=COACH.judge(mk,i+1,t);
+          if(!r)return 'it asks to undo';
+          if(!r.done&&r.plan.length-r.i>left)return 'its way on has '+(r.plan.length-r.i)+' turns and '+left+' are enough';
+          return follow(mk,r,i+1)?null:'its way on does not end the step';
+        });
+        if(bad){say('after '+i+' turns, '+txt([t])+' is as good as the plan and '+bad);break;}
+      }
+    }
   }
   // leaving the plan
   let stay=false;
@@ -161,7 +226,7 @@ for(const name of Object.keys(COACH.LESSONS)){
   if(L.loop){loopLesson(name,L);continue;}
   if(L.quiz){quizLesson(name,L);continue;}
   const MAX_STEPS=L.maxSteps||80;
-  const stats={steps:0,withAlt:0,altUsed:0,turned:0,same:0,left:0,accepted:0,kinds:{}};
+  const stats={steps:0,withAlt:0,altUsed:0,turned:0,same:0,good:0,left:0,accepted:0,kinds:{}};
   for(let i=0;i<N;i++){
     if(!L.generate()){fail(name,'could not generate an exercise');continue;}
     if(METHODS.stage(L.method)!==L.stage)fail(name,'the exercise starts at stage '+METHODS.stage(L.method)+' and it should be '+L.stage);
@@ -195,7 +260,7 @@ for(const name of Object.keys(COACH.LESSONS)){
     }
     if(METHODS.stage(L.method)<=L.stage)fail(name,'when finished, stage '+(L.stage+1)+' is not complete');
   }
-  console.log((errors?'✗':'✓')+' '+name+': '+N+' exercises, '+(stats.steps/N).toFixed(1)+' steps each; whole cube turned '+stats.turned+' times; steps with alternative routes: '+stats.withAlt+', alternatives used: '+stats.altUsed+'; another way: '+stats.same+' same turns seen, left the plan '+stats.left+' times, accepted '+stats.accepted+'; cases '+JSON.stringify(stats.kinds));
+  console.log((errors?'✗':'✓')+' '+name+': '+N+' exercises, '+(stats.steps/N).toFixed(1)+' steps each; whole cube turned '+stats.turned+' times; steps with alternative routes: '+stats.withAlt+', alternatives used: '+stats.altUsed+'; referee: '+stats.same+' same turns made another way, '+stats.good+' turns as good as the plan\'s, left the plan '+stats.left+' times, accepted '+stats.accepted+'; cases '+JSON.stringify(stats.kinds));
 }
 // The groups of turns of each algorithm add up to its length
 for(const [n,A] of Object.entries(ALGORITHMS.layers))

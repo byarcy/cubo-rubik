@@ -702,25 +702,15 @@ for(const L of Object.values(LESSONS)){const own=L.step;L.step=current=>againstC
 // The interface follows a guided step turn by turn, by its letters. When you leave the plan, these look at the cube
 // instead, so that another way of getting there counts as much as the plan's:
 //   mark(name, e)        what to remember when step «e» starts: the cube, the stage (the real one and the one the step
-//                        works on) and the pieces already in place
-//   where(mark, plan)    how many turns of the plan the cube has now (0 to plan.length), or -1 if it is not on the plan
-//                        (three quarter turns the other way, two opposite faces in the other order…)
+//                        works on), the pieces already in place and what the referee needs (below)
+//   judge(mark, used, last)   the referee: whether your turns are on a way to the step's goal, and which (below)
 //   settled(name, mark, current)   nothing that was in place when the step started is lost, and the coach knows how
 //                        to go on from here: it can look at the cube again instead of asking you to undo
 function mark(name,e){
   const L=LESSONS[name],own=LESSONS[e&&e.lesson||name]||L;
-  return {snap:CUBE.snapshot(),stage:METHODS.stage(L.method),step:e&&e.stage!=null?e.stage:null,held:own.pieces().filter(CUBE.pieceSolved)};
-}
-function where(mk,plan){
-  const now=JSON.stringify(CUBE.snapshot());
-  return CUBE.withSnapshot(()=>{
-    if(!CUBE.applySnap(mk.snap))return -1;
-    for(let j=0;;j++){
-      if(JSON.stringify(CUBE.snapshot())===now)return j;
-      if(j>=plan.length)return -1;
-      apply([plan[j]]);
-    }
-  });
+  const mk={stage:METHODS.stage(L.method),step:e&&e.stage!=null?e.stage:null,held:own.pieces().filter(CUBE.pieceSolved)};
+  if(e&&e.plan&&e.plan.length)Object.assign(mk,referee(e,mk.held));
+  return mk;
 }
 function settled(name,mk,current){
   const L=LESSONS[name];
@@ -732,6 +722,157 @@ function settled(name,mk,current){
   return !e.broken&&!(mk.step!=null&&e.stage!=null&&e.stage<mk.step);
 }
 
-return {mark,where,settled,METHOD,solveStage,orderOf,groupStarts,modelSeq,HOLDS,CORNER_SLOTS,CROSS_EDGES,MIDDLE_EDGES,YELLOW_EDGES,YELLOW_CORNERS,LESSONS,middleCase,secondLayer,generateSecond,
+// ================= The referee: your own way, judged by the cube =================
+// When you leave the plan of a guided step, judge(mark, used, last) looks at the cube after your turns:
+//   1. on the way of one of the step's routes (the plan, its other routes, and the recipe's mirror images, whole or
+//      only some of its groups, each one checked by trying it), with no more turns in all than the plan's: the step
+//      goes on along that route;
+//   2. with few turns left (SHORT or fewer), any way that reaches the step's goal in no more turns than the plan's,
+//      found by trying every turn: the step goes on along it (if not, a route of 1 with more turns is still followed);
+//   3. in the middle of one of a route's turns (D' where it says D: D2 is left): the step goes on with what is left.
+// The cube is compared against the centers (as if the whole cube were turned until they are back) and the spin of the
+// centers doesn't count, so a turn of two layers counts as the face turn it equals, and a half turn as two quarters.
+// The goal of a step, by its case: a piece goes in → that piece in its place; a piece goes down → that piece in the
+// yellow layer; anything else (aligning a layer, a last-layer algorithm) → the cube as the plan leaves it. Always
+// without losing anything that was in place when the step started.
+const SHORT=3;
+const PUT_IN=new Set(['crossUp','crossFlipped','cornerRight','cornerFront','cornerOut','secondRight','secondLeft']);
+const TAKE_DOWN=new Set(['crossTake','crossMiddle','take','secondTake']);
+const FACE_TURNS=[...'UDFBRL'].flatMap(f=>[1,-1,2].map(n=>({f,n})));
+const sameSeq=(a,b)=>a.length===b.length&&a.every((m,i)=>m.f===b[i].f&&m.n===b[i].n);
+// The pieces that aren't centers (their place in a snapshot): two cubes are the same if these are
+let SOLID=null;
+function pieceKey(){
+  if(!SOLID)SOLID=Object.keys(CUBE.byId).map((id,i)=>[i,id.split(',').filter(v=>v!=='0').length]).filter(([,k])=>k>1).map(([i])=>i);
+  const s=CUBE.snapshot();return SOLID.map(i=>s[i].join(',')).join(';');
+}
+// Runs fn on a copy of the cube with the centers back home (as the lessons see it); fn gets the real frame
+function atHome(fn){
+  const F=CUBE.frame().map(c=>c.slice());
+  return CUBE.withSnapshot(()=>{if(!isIdentity(F))apply(backTo(F));return fn(F);});
+}
+// A plan in the faces of the cube held as F, back to the lesson's own faces
+function ownSeq(F,q){const m={};for(const f of 'UDFBRL')m[realFace(F,f)]=f;return q.map(t=>({f:m[t.f]||t.f,n:t.n}));}
+// The plane that mirrors a piece onto itself (through a diagonal, or through the face it sits on); null for a center
+function mirrorMap(p){
+  if(p[0]&&p[2])return p[0]*p[2]>0?MIRROR_XZ:MIRROR_X_NZ;
+  if(p[2])return {R:'L',L:'R',U:'U',D:'D',F:'F',B:'B'};
+  if(p[0])return {F:'B',B:'F',U:'U',D:'D',R:'R',L:'L'};
+  return null;
+}
+// The recipe's mirror images: through the face on the other side of the piece, the whole plan or only some of its
+// groups (the guides teach the algorithms in groups: 2, 4 or 8 ways)
+function mirrorVariants(plan,pos,starts){
+  const map=mirrorMap(pos);if(!map)return [];
+  const cuts=[0,...starts,plan.length],parts=[];
+  for(let k=1;k<cuts.length;k++)parts.push(plan.slice(cuts[k-1],cuts[k]));
+  const out=[];
+  for(let bits=1;bits<(1<<parts.length);bits++)
+    out.push(parts.flatMap((q,k)=>bits&(1<<k)?q.map(m=>({f:map[m.f],n:m.n===2?2:-m.n})):q));
+  return out;
+}
+// What the referee keeps when a step starts: the cube (centers home), its routes (each one with where its groups of
+// turns start), its goal and the plan's length
+function referee(e,held){
+  return atHome(F=>{
+    const start=CUBE.snapshot(),plan=ownSeq(F,e.plan),id=e.id;
+    const end=CUBE.withSnapshot(()=>{apply(plan);return pieceKey();});
+    const keep=()=>held.every(CUBE.pieceSolved);
+    const goal=PUT_IN.has(e.kind)&&id?()=>keep()&&CUBE.pieceSolved(id)
+      :TAKE_DOWN.has(e.kind)&&id?()=>keep()&&CUBE.byId[id][0].p[1]===-1
+      :()=>pieceKey()===end;
+    const route=seq=>({seq,breaks:groupStarts(seq)}),routes=[route(plan),...(e.alt||[]).map(q=>route(ownSeq(F,q)))];
+    // (a mirror image keeps the plan's groups)
+    const starts=routes[0].breaks;
+    if(id)for(const v of mirrorVariants(plan,CUBE.byId[id][0].p,starts))
+      if(!routes.some(r=>sameSeq(r.seq,v))&&trial(v,goal))routes.push({seq:v,breaks:starts});
+    return {start,routes,goal,len:plan.length};
+  });
+}
+// Where the cube (as key «now») is on route r from the start: how many of its turns are done, or -1
+function onRoute(start,r,now){
+  return CUBE.withSnapshot(()=>{
+    CUBE.applySnap(start);
+    for(let j=0;;j++){
+      if(pieceKey()===now)return j;
+      if(j>=r.length)return -1;
+      apply([r[j]]);
+    }
+  });
+}
+// In the middle of one of route r's turns (the same face, turned another amount): the route with that turn split in
+// what you did and what is left (its groups move one place on after it), and how many of its turns are done; null if not
+const quarters=n=>n===2?2:n===-1?3:1,turnOfQ=q=>q===3?-1:q;
+function partway(start,r,now){
+  return CUBE.withSnapshot(()=>{
+    CUBE.applySnap(start);
+    const q0=r.seq;
+    for(let j=0;j<q0.length;j++){
+      const q=quarters(q0[j].n);
+      for(let a=1;a<4;a++){
+        if(a===q)continue;
+        const hit=CUBE.withSnapshot(()=>{apply([{f:q0[j].f,n:turnOfQ(a)}]);return pieceKey()===now;});
+        if(hit)return {seq:[...q0.slice(0,j),{f:q0[j].f,n:turnOfQ(a)},{f:q0[j].f,n:turnOfQ((q-a+4)%4)},...q0.slice(j+1)],
+          breaks:r.breaks.map(b=>b>j?b+1:b),i:j+1};
+      }
+      apply([q0[j]]);
+    }
+    return null;
+  });
+}
+// The shortest way (at most d face turns) from the cube as it is to goal, or null. It doesn't start with face «skip»
+// (the one you just turned: turning it again would undo or change your turn, and that is not a way of yours)
+function shortestWay(goal,d,skip){
+  const pre=[];
+  const go=(k,last)=>{
+    if(k===0)return goal();
+    for(const t of FACE_TURNS){
+      if(t.f===last)continue;
+      pre.push(t);
+      if(CUBE.withSnapshot(()=>{apply([t]);return go(k-1,t.f);}))return true;
+      pre.pop();
+    }
+    return false;
+  };
+  for(let k=0;k<=d;k++)if(go(k,skip))return pre;
+  return null;
+}
+// The face of turn t as the lesson sees it (centers home): a turn of two layers is the turn of the face on the other
+// side (r is L with the whole cube turned); a middle layer turns two faces, so none
+function ownFace(F,t){
+  if(!t)return null;
+  if(CUBE.MOVES[t.f])return ownSeq(F,[t])[0].f;
+  const X=t.f.toUpperCase();
+  return X!==t.f&&CUBE.MOVES[X]?ownSeq(F,[{f:CUBE.OPP[X],n:1}])[0].f:null;
+}
+// The referee's answer, with «used» turns of yours since the step started (an undo takes one back) and «last» the last
+// one of them ({f, n}, as the cube is held now):
+//   {plan, i, breaks, how}  the route to follow now (in the cube's real faces), how many of its turns are done and
+//                   where its groups start. how: 'route' one of the step's routes · 'own' a way of yours the coach
+//                   didn't have (found by trying every turn) · 'late' one of the step's routes, with more turns in all
+//                   than the plan's · 'part' in the middle of one of a route's turns;
+//   {done:true}     the step's goal is reached;
+//   null            none of its ways, and no way as short as the plan's: the interface asks to undo (or looks again)
+function judge(mk,used,last){
+  if(!mk||!mk.routes)return null;
+  return atHome(F=>{
+    if(mk.goal())return {done:true};
+    const now=pieceKey(),out=(r,i,how)=>({plan:realSeq(F,r.seq),i,breaks:r.breaks,how}),left=mk.len-used;
+    // (on a route, but with more turns left than the plan's: only if there is no shorter way)
+    let late=null;
+    for(const r of mk.routes){
+      const j=onRoute(mk.start,r.seq,now);if(j<0)continue;
+      if(j===r.seq.length)return {done:true};
+      if(r.seq.length-j<=left)return out(r,j,'route');
+      if(!late)late=out(r,j,'late');
+    }
+    if(left>=1&&left<=SHORT){const q=shortestWay(mk.goal,left,ownFace(F,last));if(q&&q.length)return out({seq:q,breaks:[]},0,'own');}
+    if(late)return late;
+    for(const r of mk.routes){const p=partway(mk.start,r,now);if(p)return out(p,p.i,'part');}
+    return null;
+  });
+}
+
+return {mark,settled,judge,METHOD,solveStage,orderOf,groupStarts,modelSeq,HOLDS,CORNER_SLOTS,CROSS_EDGES,MIDDLE_EDGES,YELLOW_EDGES,YELLOW_CORNERS,LESSONS,middleCase,secondLayer,generateSecond,
   yellowCross,yellowEdges,yellowCornersPlace,rotateToSlot,apply,cornerCase,corners,solveCorners,generateCorners,edgeCase,cross,generateCross};
 })();

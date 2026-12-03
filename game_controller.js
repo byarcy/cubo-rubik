@@ -234,6 +234,8 @@ function setMode(m){
 // lesson: which one is open · completed: finished exercises of each one
 // level: 1 guided (piece, slot, arrow and turns) · 2 piece and slot only · 3 no help
 // target: piece to move · plan: turns of this step · i: how many you have done · wrong: extra turns that must be undone
+// (judging: they wait for the referee, who looks at the cube when it stops: COACH.judge) · mark, markHist: the cube as
+// the step started and how many turns of yours there were then
 // Also, per exercise: stageAt (the stage being worked on, for the bar) · sub (whose case the step is: in Full solve and
 // Recognize, one of the seven lessons) · yellowUp (how to show it) · info (repeat: repetitions done and total)
 // · okHist (how many turns of yours there were the last time the coach was happy: see holdStep) · away (repeat: the cube
@@ -242,7 +244,7 @@ function setMode(m){
 // · resume (Repeat: the saved algorithm, until Practice is opened)
 // · quiz (Recognize: {answer, options, chosen})
 // method: the solving method in use (METHODS); completed: exercises done, per method and per lesson
-const practice={method:METHODS.DEFAULT,lesson:'cross',level:1,completed:{},target:null,kind:null,face:null,plan:[],alt:[],breaks:[],i:0,wrong:[],finished:false,
+const practice={method:METHODS.DEFAULT,lesson:'cross',level:1,completed:{},target:null,kind:null,face:null,plan:[],alt:[],breaks:[],i:0,wrong:[],judging:false,mark:null,markHist:0,finished:false,
   stageAt:0,sub:null,yellowUp:false,info:null,okHist:0,away:false,resume:null,hint:0,hintKey:null,hints:0,quiz:null,score:{right:0,total:0}};
 const lessonDef=()=>COACH.LESSONS[practice.lesson];
 // The method in use, and the exercises done in each of its lessons
@@ -281,7 +283,7 @@ const matches=(s,m)=>!!s&&m.f===s.f&&(m.n===s.n||s.n===2);
 function practiceMove(m){
   if(lvl()!==1||practice.finished)return;
   const D=practice.wrong;
-  if(D.length){if(isInverse(m,D[D.length-1]))D.pop();else D.push(m);return;}
+  if(D.length){if(isInverse(m,D[D.length-1]))D.pop();else D.push(m);practice.judging=true;return;}
   // on the first turn any of the equivalent routes is fine; from there that one is followed
   if(practice.i===0&&!matches(practice.plan[0],m)){
     const alternative=practice.alt.find(a=>matches(a[0],m));
@@ -293,9 +295,10 @@ function practiceMove(m){
   // a half turn made as two quarter turns, in either direction
   if(expected&&m.f===expected.f&&expected.n===2&&m.n!==2){P.splice(i,1,{f:m.f,n:m.n},{f:m.f,n:m.n});practice.breaks=practice.breaks.map(b=>b>i?b+1:b);practice.i++;return;}
   if(i>0&&isInverse(m,P[i-1])){practice.i--;return;}
-  // before starting the step (or after finishing it) any turn is fine: the coach looks at the cube again
-  if(i===0||i>=P.length)return;
-  D.push(m);
+  // after finishing the step any turn is fine: the coach looks at the cube again
+  if(i>=P.length)return;
+  // another turn: the referee judges it when the cube stops (practiceAfter)
+  D.push(m);practice.judging=true;
 }
 // Asks the coach what is next; returns true if the piece changed
 function practicePlan(){
@@ -320,7 +323,7 @@ function practicePlan(){
   practice.info=e.total?{reps:e.reps,total:e.total,alg:e.alg}:practice.info;
   if(!e.broken)practice.okHist=hist.length;
   // the cube as the step starts, to tell later whether another way of yours got there too
-  practice.mark=e.plan&&!e.broken?COACH.mark(practice.lesson,e):null;
+  practice.mark=e.plan&&!e.broken?COACH.mark(practice.lesson,e):null;practice.markHist=hist.length;practice.judging=false;
   if(e.id)practice.target=e.id;
   else if(practice.sub)practice.target=null;     // full solve: a last-layer step has no piece
   // full solve: the hints are for one step (the same piece, or the same last-layer stage); a new step starts without help
@@ -350,18 +353,25 @@ function holdLimit(){
 }
 // With the cube at rest: if you are not in the middle of a step, the coach looks at the cube again
 function practiceAfter(){
+  const judging=practice.judging;practice.judging=false;
   if(practice.finished||lessonDef().quiz)return;
   if(lvl()===1&&(practice.wrong.length||(practice.i>0&&practice.i<practice.plan.length))){
     // in the middle of the plan, following it: nothing to look at
-    if(!practice.wrong.length||!practice.mark)return;
-    // you left the plan: the cube says whether your way got there too. Back on the plan → it goes on from that turn;
-    // at its end, or with nothing lost → the coach looks at the cube again; otherwise, undo.
-    const j=COACH.where(practice.mark,practice.plan);
-    if(j>0&&j<practice.plan.length){practice.i=j;practice.wrong=[];otherWay();return;}
-    if(j<0&&!COACH.settled(practice.lesson,practice.mark,practice.target))return;
-    // (the note only when your way did the step: its last turn, or its piece in place; if it only left the cube tidy,
-    // the coach just says what is next)
-    if(j>0||(practice.target&&CUBE.pieceSolved(practice.target)))otherWay();
+    if(!practice.wrong.length||!judging)return;
+    // you left the plan: the referee looks at the cube. On the way of one of the step's routes, or with a way as short
+    // as the plan's → the step goes on along it; the step done → the coach looks at the cube again.
+    const r=COACH.judge(practice.mark,hist.length-practice.markHist,hist[hist.length-1]);
+    if(r&&r.plan){
+      practice.plan=r.plan;practice.i=r.i;practice.breaks=r.breaks;practice.alt=[];practice.wrong=[];
+      // (no note in the middle of a turn, D' where it said D goes on with D2, or with more turns in all than the plan's)
+      if(r.how==='own'||r.how==='route'&&r.i>0)otherWay();
+      return;
+    }
+    // none of its ways: before starting the step, or with nothing lost, the coach looks at the cube again; otherwise,
+    // undo. (The note only when your way did the step, or put its piece in place; if it only left the cube tidy, the
+    // coach just says what is next.)
+    if(!r&&practice.i>0&&!(practice.mark&&COACH.settled(practice.lesson,practice.mark,practice.target)))return;
+    if(r||(practice.target&&CUBE.pieceSolved(practice.target)))otherWay();
   }
   if(lvl()>1&&holdStep())return;
   const changed=practicePlan();
@@ -544,7 +554,8 @@ function placeMark(m,show,pos,dir,scale=1){
 // The turn due now in the guided step: the plan's next one or, if you went off, the one that undoes it
 function practiceNextTurn(){
   const D=practice.wrong;
-  if(D.length){const t=D[D.length-1];return {f:t.f,n:t.n===2?2:-t.n};}
+  // (while the referee hasn't looked yet, no arrow)
+  if(D.length){if(practice.judging)return null;const t=D[D.length-1];return {f:t.f,n:t.n===2?2:-t.n};}
   return practice.plan[practice.i]||null;
 }
 // When the step came apart: the turn that undoes your last one (what the undo button does)
@@ -682,7 +693,7 @@ function practiceRender(){
   else if(q&&!q.chosen)msg=trh('quiz.q.'+sub);
   else if(lvl()===3)msg=trh('lesson.'+practice.lesson+'.free',info?{name:algName,total:info.total}:undefined);
   else if(solving&&practice.hint===1)msg=trh('msg.hint.piece',{n:practice.stageAt+1,name:esc(tr('stage.'+method().stages[practice.stageAt].id))});
-  else if(practice.wrong.length)msg=trh('msg.wrong');
+  else if(practice.wrong.length&&!practice.judging)msg=trh('msg.wrong');
   else if(practice.kind==='repeat')msg=trh(lvl()===1?'msg.repeat.guided':'msg.repeat.alone',{name:algName,n:info.reps+1,total:info.total});
   // the case of the step: its message is "msg.<lesson>.<case>", with the same parameters for every case
   else if(practice.kind&&I18N.has('msg.'+sub+'.'+practice.kind)){
@@ -696,7 +707,7 @@ function practiceRender(){
   const group=i=>practice.breaks.includes(i)?' gs':'';
   const guided=lvl()===1&&!practice.finished&&practice.kind!=='broken',answered=!!(q&&q.chosen);
   if(guided){
-    if(practice.wrong.length)chips=[['bad',practiceNextTurn()]];
+    if(practice.wrong.length&&!practice.judging)chips=[['bad',practiceNextTurn()]];
     else chips=practice.plan.map((m,i)=>[(i<practice.i?'done':i===practice.i?'cur':'')+group(i),m]);
   }
   // the step came apart: the turn that undoes your last one
