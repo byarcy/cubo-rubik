@@ -704,8 +704,9 @@ const LOOK={
   piece:{size:0.97,round:0.11,seg:5},                         // size and rounding of each piece
   sticker:{size:0.82,round:0.12,glow:0.17},                   // stickers: size, corners and own glow
   // Sphere skin (scene units): radius of the ball, rounding and gap of the pieces, and how far each sticker keeps
-  // from the cuts (inset), from the other stickers of its piece (split) and how round its corners are
-  sphere:{radius:1.7,round:0.06,gap:0.03,inset:0.08,split:0.05,corner:0.1},
+  // from the cuts (inset), from the other stickers of its piece (split) and how round its corners are; seg: how finely
+  // each piece is drawn
+  sphere:{radius:1.7,round:0.06,gap:0.03,inset:0.08,split:0.05,corner:0.1,seg:16},
   lights:{                                                    // synthwave: magenta sky, cyan floor, neon edges
     ambient:[0xffffff,0.34],hemi:[0xff7ad9,0x2de2ff,0.42],
     dir:[[0xfff4fb,0.42,[2,9,4]],[0xb9a8ff,0.22,[-4,-6,-6]],[0xff2e97,0.38,[-7,2,-4]],[0x00e5ff,0.34,[7,1,-5]]],
@@ -717,10 +718,12 @@ const LOOK={
   plain:{size:0.995,round:0.045,inner:0.15,faces:{U:0xf3f0ea,D:0xfff000,F:0x66dd2b,B:0x1f8fff,R:0xff1f4f,L:0xff7f1a},specular:0x141414,shininess:10,glow:0,ao:0.75,
     lights:{ambient:[0xffffff,0.12],hemi:[0xffffff,0x6f655a,0.28],
       dir:[[0xffffff,0.62,[2,9,5]],[0xfff1e0,0.22,[8,2,6]],[0xdde6ff,0.15,[-6,3,-5]],[0xffffff,0.06,[-2,-6,3]]]}},
-  // The core (scene units of the 3×3): the ball in the middle (hub), its six arms (radius, how far out they reach, a
-  // collar where the center sits) and its plastic: grey, light enough to stand out from the black pieces, or light grey
-  // with the stickerless skins, as on real ones. The 2×2 has only the ball (ball2, in its own units).
-  core:{hub:0.3,arm:0.1,reach:0.8,collar:0.45,ball2:0.42,seg:28,color:0x8a8896,plain:0xd6d1c7,specular:0x555555,shininess:30},
+  // The core (scene units of the 3×3): the ball in the middle (hub), its six arms (radius, a collar where the center
+  // sits, the top of the socket the screw goes into) and the screws (radius, top, thread pitch). Its plastic is grey,
+  // light enough to stand out from the black pieces, or light grey with the stickerless skins, as on real ones; the
+  // screws are steel. The 2×2 has only the ball (ball2, in its own units), with the six round studs it turns on.
+  core:{hub:0.3,arm:0.1,collar:0.45,socket:0.53,screw:0.03,screwTop:0.97,pitch:0.024,ball2:0.42,seg:36,
+    color:0x8a8896,plain:0xd6d1c7,specular:0x555555,shininess:30,metal:{color:0xaeb2bb,specular:0x9a9aa0,shininess:70}},
   miniBg:0x0d0221,
   neon:[0xff2e97,0x00e5ff,0x8b5cf6],
   camera:{pos:[6,5.4,8.6],fov:32,near:1,far:60},   // high near = more depth precision on phones
@@ -820,9 +823,12 @@ function sphereBody(p){
   const S=LOOK.sphere,R=S.radius,r=S.round,g2=S.gap/2,cell=cellOf(p),c=p.map(v=>v*OFF),out=R+0.2;
   const lo=cell.map(([a])=>a+g2+r),hi=cell.map(([,b])=>b-g2-r);
   const blo=cell.map(([a])=>Math.max(a+g2,-out)),bhi=cell.map(([,b])=>Math.min(b-g2,out)),mid=blo.map((a,i)=>(a+bhi[i])/2);
-  const g=new M3.BoxGeometry(bhi[0]-blo[0],bhi[1]-blo[1],bhi[2]-blo[2],14,14,14),pos=g.attributes.position,nor=g.attributes.normal;
+  const n=S.seg,g=new M3.BoxGeometry(bhi[0]-blo[0],bhi[1]-blo[1],bhi[2]-blo[2],n,n,n),pos=g.attributes.position,nor=g.attributes.normal;
   for(let i=0;i<pos.count;i++){
     const v=[pos.getX(i)+mid[0],pos.getY(i)+mid[1],pos.getZ(i)+mid[2]];
+    // the points of the box outside the ball are first brought onto it (toward the middle): then the soft edges get
+    // points spread evenly around them, not a few stretched ones (seen as wavy edges)
+    const L=Math.hypot(...v);if(L>R)for(let j=0;j<3;j++)v[j]*=R/L;
     const k=closestIn(v,lo,hi,R-r),d=v.map((x,j)=>x-k[j]),l=Math.hypot(...d)||1;
     pos.setXYZ(i,(k[0]+d[0]/l*r-c[0])/SC,(k[1]+d[1]/l*r-c[1])/SC,(k[2]+d[2]/l*r-c[2])/SC);
     nor.setXYZ(i,d[0]/l,d[1]/l,d[2]/l);
@@ -1104,23 +1110,34 @@ function buildCube({pieces,scale,offset,colorOf,decalOf}){
 // whole cube), not with a face turn. The 2×2 has no centers to hold: only the ball.
 const core=new M3.Group();core.visible=false;
 function coreGeometries(){
-  const C=LOOK.core,h=C.hub,a=C.arm,ball=r=>{const pts=[];for(let i=0;i<=16;i++){const t=i/16*Math.PI;pts.push([r*Math.sin(t),-r*Math.cos(t)]);}return pts;};
-  // an arm along +y: it grows out of the ball with a soft root, a collar, and a rounded end inside the center
+  const C=LOOK.core,h=C.hub,a=C.arm,top=C.socket;
+  // a ball (profile from the bottom up); seam: a thin groove around its middle, where the two halves of a real one meet
+  const ball=(r,seam)=>{const pts=[];for(let i=0;i<=24;i++){const t=i/24*Math.PI,k=seam&&i===12?0.97:1;pts.push([r*Math.sin(t)*k,-r*Math.cos(t)]);}return pts;};
+  // an arm along +y: it grows out of the ball with a soft root, has a collar where the center sits and ends in a socket
+  // with a hole for the screw (a repeated point is a sharp edge)
   const arm=[[0.001,h*0.55],[a*1.75,h*0.72],[a*1.3,h+0.02],[a,h+0.09],[a,C.collar-0.03],[a,C.collar-0.03],[a*1.45,C.collar-0.02],[a*1.45,C.collar+0.03],
-    [a*1.45,C.collar+0.03],[a,C.collar+0.04],[a,C.collar+0.04],[a,C.reach-0.03],[a*0.75,C.reach],[0.001,C.reach]];
-  return {hub:M3.LatheGeometry(ball(h),C.seg),arm:M3.LatheGeometry(arm,C.seg),ball2:M3.LatheGeometry(ball(C.ball2),C.seg)};
+    [a*1.45,C.collar+0.03],[a*0.85,C.collar+0.045],[a*0.85,C.collar+0.045],[a*0.85,top-0.012],[a*0.78,top],[a*0.5,top],[a*0.5,top],[a*0.42,top-0.05],[0.001,top-0.05]];
+  // a screw: a threaded rod (its radius goes in and out, one turn per pitch) from inside the socket up into the center
+  const screw=[[0.001,top-0.05],[C.screw,top-0.05]];
+  for(let y=top-0.04;y<C.screwTop-0.01;y+=C.pitch)screw.push([C.screw*1.22,y+C.pitch*0.5],[C.screw,y+C.pitch]);
+  screw.push([C.screw*0.8,C.screwTop],[0.001,C.screwTop]);
+  // the 2×2: a ball with six low round studs, one on each side (where its corners turn)
+  const stud=[[0.001,C.ball2-0.02],[0.12,C.ball2-0.02],[0.12,C.ball2+0.015],[0.1,C.ball2+0.03],[0.001,C.ball2+0.03]];
+  return {hub:M3.LatheGeometry(ball(h,true),C.seg),arm:M3.LatheGeometry(arm,C.seg),screw:M3.LatheGeometry(screw,14),
+    ball2:M3.LatheGeometry(ball(C.ball2,true),C.seg),stud:M3.LatheGeometry(stud,C.seg)};
 }
 let coreGeo=null;
 function buildCore(size,plainCore){
   const C=LOOK.core;coreGeo=coreGeo||coreGeometries();
   while(core.children.length)core.remove(core.children[0]);
   const mat=new M3.MeshPhongMaterial({color:plainCore?C.plain:C.color,specular:C.specular,shininess:C.shininess});
-  if(size===2)core.add(new M3.Mesh(coreGeo.ball2,mat));
+  const metal=new M3.MeshPhongMaterial(C.metal),Y=new M3.Vector3(0,1,0);
+  const along=(geo,m,d)=>{const o=new M3.Mesh(geo,m);o.quaternion.setFromUnitVectors(Y,new M3.Vector3(...d));core.add(o);};
+  const SIDES=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  if(size===2){core.add(new M3.Mesh(coreGeo.ball2,mat));for(const d of SIDES)along(coreGeo.stud,mat,d);}
   else{
     core.add(new M3.Mesh(coreGeo.hub,mat));
-    for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
-      const m=new M3.Mesh(coreGeo.arm,mat);m.quaternion.setFromUnitVectors(new M3.Vector3(0,1,0),new M3.Vector3(...d));core.add(m);
-    }
+    for(const d of SIDES){along(coreGeo.arm,mat,d);along(coreGeo.screw,metal,d);}
   }
   core.position.set(0,0,0);core.scale.setScalar(SC);
   if(core.parent!==container){if(core.parent)core.parent.remove(core);container.add(core);}
@@ -1256,6 +1273,13 @@ function stopSway(){if(swayAmp>0){swayAmp=0;compose();}}
 
 // ================= Render =================
 const MINI=96;
+let miniOn=true,zoom=1;
+// The corner box can be left out (contemplation), and the camera can come closer (zoom > 1) or go back (< 1)
+function setMini(on){miniOn=!!on;markDirty();}
+function setZoom(z){
+  zoom=z;camera.fov=2*Math.atan(Math.tan(LOOK.camera.fov*Math.PI/360)/z)*180/Math.PI;
+  camera.updateProjectionMatrix();markDirty();
+}
 function resize(){
   markDirty();
   const w=stage.clientWidth,h=stage.clientHeight;
@@ -1275,6 +1299,7 @@ function render(){
   renderer.setViewport(0,0,w,h);
   renderer.setClearColor(0x000000,0);renderer.clear();
   renderer.render(scene,camera);
+  if(!miniOn)return;
   const x=w-MINI-10,y=h-MINI-10;
   // Corner box: limited with scissor and its background painted with a rectangle (no clearing with scissor)
   renderer.setViewport(x,y,MINI,MINI);renderer.setScissor(x,y,MINI,MINI);renderer.setScissorTest(true);
@@ -1286,7 +1311,7 @@ function render(){
 return {canvas,scene,camera,container,camDir,rightW,upT,MINI,STICKER_GLOW,cubies,stickerMats,decalMats,core,
   buildCube,syncGroup,setCoreFrame,showCore,orientFrom,SKINS,setSkin,get skin(){return skin;},faceColors,stickerSpot,faceOut,sideOut,animateLayer,markDirty,isDirty:()=>dirty,
   normAng,animView,viewStart,viewDrag,viewTwist,viewEnd,turnView,stepView,getView,setView,idleSway,stopSway,
-  resize,render,base,
+  resize,render,base,setMini,setZoom,get zoom(){return zoom;},
   get yaw(){return yaw;},get pitch(){return pitch;},get roll(){return roll;},get viewAnim(){return viewAnim;},get inertia(){return inertia;},get swayAmp(){return swayAmp;}};
 }
 

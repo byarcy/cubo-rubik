@@ -61,10 +61,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hhead{padding:14px 16px 12px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(139,92,246,.4);position:sticky;top:0;background:var(--bg)}
 .htitle{font-family:Orbitron,sans-serif;font-weight:800;font-size:16px;letter-spacing:3px;color:var(--cyan);text-shadow:0 0 10px rgba(0,229,255,.6)}
 .hbody{padding:14px 20px 0;display:flex;flex-direction:column;gap:16px}
+/* Help made bigger or smaller by pinching (--hz, set by the game) */
+.htabs,.hlang,.hbody{zoom:var(--hz,1)}
 .hsec{display:flex;flex-direction:column;gap:8px}
 .hsec ul{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:#e9e3ff;display:flex;flex-direction:column;gap:3px}
 .hsec p{margin:0;font-size:13px;color:var(--soft)}
-.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .lcell{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid rgba(139,92,246,.5);background:rgba(26,11,61,.7);font-size:13px}
 .lcell small{margin-left:4px;font-size:11px;color:var(--muted)}
 .lcell b{font-family:Orbitron,sans-serif;font-weight:800;font-size:18px;color:var(--pink);width:22px}
@@ -119,13 +121,22 @@ button{font:inherit;color:inherit;cursor:pointer}
 .inside-card p{margin:0;flex:1;font-size:12px;line-height:1.4;color:#e9e3ff}
 .inside-card button{min-height:40px;padding:0 14px;flex:0 0 auto}
 #stage.inside .stbar,#stage.inside .tip{visibility:hidden}
+/* Contemplation: only the cube, on the whole screen, and a faint way out */
+#app.calm .top,#app.calm .sub,#app.calm #panel,#app.calm .drawer,#app.calm #stage>:not(canvas):not(.tip):not(#calmClose){display:none!important}
+#app.calm #stage{flex:1 1 auto;height:auto;min-height:0}
+#app.calm #stage .tip{visibility:hidden}
+.calm-x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:3;opacity:.45}
+.calm-x:hover,.calm-x:focus-visible{opacity:1}
 .hinside{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:6px!important}
 .hinside button{min-height:42px;padding:0 18px}
 .rearm{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:4;padding:0 26px;min-height:48px;font-size:12px}
 .htabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 16px 0;padding:3px;border:1px solid rgba(139,92,246,.55);border-radius:12px;background:rgba(26,11,61,.7)}
 .htabs button{min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--soft);font-size:13px}
 .htabs button.on{background:var(--pink);color:var(--bg);font-weight:700;box-shadow:0 0 10px rgba(255,46,151,.55)}
-.pi{opacity:.35;font-family:var(--sys);letter-spacing:0}
+.pi{opacity:.35;font-family:var(--sys);letter-spacing:0;font-size:inherit;color:inherit;background:none;border:0;padding:4px 6px;margin:-4px -6px;cursor:default;transition:opacity .4s,color .4s,text-shadow .4s}
+/* the π under the signature */
+.pi[data-step="1"]{opacity:.5}.pi[data-step="2"]{opacity:.65}.pi[data-step="3"]{opacity:.8}
+.pi.lit{opacity:1;color:var(--cyan);text-shadow:0 0 8px rgba(0,229,255,.8);cursor:pointer}
 .trow{display:flex;align-items:center;gap:10px}
 .pausebtn{width:44px;height:44px;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center}
 .pausebtn span{width:34px;height:34px;border-radius:17px;border:1.5px solid var(--cyan);background:rgba(0,229,255,.08);box-shadow:0 0 10px rgba(0,229,255,.45);display:flex;align-items:center;justify-content:center}

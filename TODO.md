@@ -91,31 +91,31 @@ line between two colors is a plane through the middle of the ball, and the trian
 stickerless colors, light and shade. About 150 ms on a desktop the first time for each size. The four pictures in Help
 shrink on narrow screens.
 
+Done (v0.62): **smoother ball pieces** (both sphere skins). Their soft edges looked wavy on a phone (and the stickerless
+sphere's shade made it worse): the box whose points are pulled onto a piece reaches past the ball, and its few points
+there were stretched around the edge. Now the box points outside the ball are first brought onto it (toward the
+middle), so the edges get points spread evenly around them, and the box is a little finer (`LOOK.sphere.seg`, 16
+instead of 14: about a third more triangles, only with the sphere skins).
+
 - [ ] More skins: white body, high contrast (easier to tell apart).
 
-## A realistic core (phases 1 to 3 done, v0.61)
+## A realistic core (done, v0.61 and v0.62)
 
-Until v0.60 there was no core: the 3×3 was 26 rounded boxes (`makePiece` in `graphics_engine.js`), solid to the middle,
-and when it exploded the six centers flew off on their own, which can't happen on a real cube (they are screwed to the
-core). The core is hidden at rest, so it is only drawn when it can be seen (nothing more to draw while playing).
+Until v0.60 there was no core: the 3×3 was 26 rounded boxes (`makePiece` in `graphics_engine.js`), solid to the middle.
+The core is hidden at rest, so it is only drawn when it can be seen (nothing more to draw while playing).
 
 What a real one is like: a hub in the middle with six arms; each center is a cap on a tube that slides over its arm, held
 by a screw and a spring, so it can spin but never leaves its place; the edges hold on under the rims of the centers, and
 the corners under the edges. The 2×2 has no visible centers: its core is a ball with six hidden ones.
 
 - [x] **Phase 1 · The core as a part of the scene (done, v0.61).** `M3.LatheGeometry` (a profile turned around an axis)
-  gives the hub and the six arms, each with a soft root, a collar where the center sits and a rounded end. There are no
-  screws or springs: on a real one they are hidden inside the centers. The `core` group in `GraphicsEngine` is built
+  gives the hub and the six arms, each with a soft root, a collar where the center sits and a rounded end (the screws came in
+  v0.62, below). The `core` group in `GraphicsEngine` is built
   with the pieces (`LOOK.core`: sizes and plastic; grey for the classic cube and the sphere, light grey for the
   stickerless skins). It follows the centers, not the pieces: `setCoreFrame(CUBE.frame())` (on the 2×2, the reference
   corner) after every change, and `animateLayer` takes it along in a turn of a middle layer or of the whole cube (then it
   is snapped to the nearest quarter turn), so it stays still in a face turn. On the 2×2, only the ball.
-- [x] **Phase 2 · The explosion keeps the core with its centers (done, v0.61).** The core and the six centers fly as one
-  body (`coreBody` in `game_controller.js`: slower, less spin) while the edges and corners scatter around it; it lands
-  lying on one arm. `collideBody` pushes the free pieces off the body's parts (its middle and its centers), so a piece
-  can rest on it. The reassembly (`rearm`) brings the body back to the cube's place and each piece onto it, and hides the
-  core again.
-- [x] **Phase 3 · "Inside the cube", for beginners (done, v0.61).** In Help (How to use, after the list): a short
+- [x] **Phase 2 · "Inside the cube", for beginners (done, v0.61).** In Help (How to use, after the list): a short
   paragraph and the LOOK INSIDE button. The edges and corners fly out along their directions and shrink to nothing, the
   centers move a little apart, and only the core with its six centers is left. (A first try only slid the pieces half a
   piece away, but then the front corner hid the core from every view.) A card under the cube says what a beginner needs:
@@ -123,14 +123,32 @@ the corners under the edges. The 2×2 has no visible centers: its core is a ball
   solve around it); DONE puts everything back. It changes nothing in the cube's logic, so it works scrambled, with any
   skin and in any mode, and any other button closes it at once and does its job. It is not offered at the start of
   lesson 1 (yet).
-- [ ] **Phase 4 (optional, decided after phase 3) · Real inner shapes.** Hollow pieces with their feet (edges under the
+- [x] **More detail (done, v0.62).** A seam around the hub (where the two halves of a real one meet); each arm ends in a
+  socket with a hole, and a steel screw with its thread goes from there up into the center, so the screws show when the
+  centers rise. The 2×2 ball has six low round studs, one on each side. Built once (`coreGeometries`), drawn only when
+  the core shows.
+- [x] **Opening it with two fingers (done, v0.62).** Spreading two fingers on the cube pulls the pieces apart (the
+  edges and corners more, the centers less, as far as a real cube gives when you pull it), so the core and its screws
+  show between them; letting go closes it with a snap (`pinchOpen` and `openFrame` in `game_controller.js`, sharing
+  `spread` with the inside view). Moving and twisting the two fingers still turns the cube meanwhile. No turns while it
+  is open, and any button closes it at once.
+- [ ] **Phase 3 (optional) · Real inner shapes.** Hollow pieces with their feet (edges under the
   centers, corners under the edges) would show, in the middle of a turn, the round track of the layer and a glimpse of
   the core instead of flat faces. The costliest one: new shapes for the four skins and more triangles to draw on a
   phone, so measure first.
 
-Checks: the tests don't draw, so each phase was checked in the browser pane (the core follows M, E, S, r and x; the
-explosion and the reassembly; the inside view on the 3×3 and the 2×2, with the classic cube and the stickerless sphere).
+Checks: the tests don't draw, so each phase was checked in the browser pane (the core follows M, E, S, r and x; the inside
+view on the 3×3 and the 2×2, with the classic cube and the stickerless sphere; opening it with two fingers).
 On a phone: see "Pending checks".
+
+## Help for low vision and unsteady hands (done, v0.62)
+
+Help can be made bigger or smaller by pinching it with two fingers (or Ctrl and the mouse wheel on a computer), from
+0.85 to 1.8 times: the text and the drawings grow and rearrange themselves (CSS `zoom` on the tabs, the language row
+and the panels, so the lines wrap again and the notation drawings go to one column), and what is under the fingers
+stays there. It is saved. Only Help changes; the cube is not drawn meanwhile.
+
+- [ ] Maybe: the same for the panel under the cube (the lesson text and the turns).
 
 ## Languages
 
@@ -170,7 +188,6 @@ drawn on coming back after a while in the background):
   its last tab is "Whole cube" (x, y, z).
 - The lesson list, the Algorithms sheet and the turns menu are built after loading, with the saved method and size.
 - The cube is drawn again as soon as the phone gives back the drawing context; a size of 0 no longer breaks the camera.
-- Holding the π while a turn starts (another finger on a button) stops the charge, so the cube never bursts mid-turn.
 - Recognize doesn't fail if no case could be prepared.
 
 Left as it is, on purpose: the app always opens in Challenge (Practice keeps its cube, not its undo history). Not done:
@@ -213,5 +230,6 @@ Ideas left from that review:
 - [ ] Check on a real phone: a few lessons, the 2×2, and dragging a middle row with a finger (in the browser pane, with a mouse, the turns menu groups, x, dragging the middle column, Undo and the drawings of Help · Notation were checked, v0.43).
 - [ ] Check on a real phone (v0.48 to v0.50): the sphere, the stickerless cube (turning, the marks of Practice, the 2×2) and the back swipe from the side of the screen (it closes what is open, warns over the cube, and a second swipe leaves).
 - [ ] Check on a real phone (v0.59 and v0.60, CFOP): the method selector (Layer by layer · CFOP (beginner)) at the top of the lesson list, and going back and forth keeps each method's lessons done; in 1 · Cross and 2 · F2L, at the guided level, a turn other than the plan's that brings the cross or the pair closer goes on with the note "Another way: that works too"; in F2L, turning a side face before the step starts gives a new plan that begins by undoing it (not "it came apart"), and in the middle of a step a turn that leads nowhere asks to undo; the F2L turns look like a person's (the yellow layer and the faces of the slot); the first F2L exercise starts with no noticeable wait; lessons 3 to 6 and the CFOP sheet in Help · Algorithms; the full CFOP solve with hints (a hint asked in the middle of an insertion stays on the same pair), Repeat and Recognize.
-- [ ] Check on a real phone (v0.61): Help · LOOK INSIDE on the 3×3 and the 2×2 (the pieces fly out, the core with its centers, the card, DONE, and another button closing it); the explosion (the core with its centers lands on an arm, the pieces rest around it and on it, REASSEMBLE); the stickerless sphere on the 3×3 and the 2×2 (how long the first build takes, turning, the marks of Practice); the frame rate.
+- [ ] Check on a real phone (v0.61): Help · LOOK INSIDE on the 3×3 and the 2×2 (the pieces fly out, the core with its centers, the card, DONE, and another button closing it); the stickerless sphere on the 3×3 and the 2×2 (how long the first build takes, turning, the marks of Practice); the frame rate.
+- [ ] Check on a real phone (v0.62): the sphere skins' edges up close; opening the cube with two fingers (and letting go, and turning it meanwhile); the screws in the inside view and the 2×2 studs; pinching Help bigger and smaller (and that the page itself doesn't zoom, on iPhone too).
 - [ ] Retake the README screenshots: the current ones show lessons 1 and 2 in English and the interface before the light practice panel (v0.41).

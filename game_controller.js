@@ -110,7 +110,7 @@ function viewMap(){
   const R=pick(rightW,[F,OPP[F],U,OPP[U]]);
   return {F,B:OPP[F],U,D:OPP[U],R,L:OPP[R]};
 }
-function canInput(){return !helpOpen&&!scrambling&&!exploded&&!resetAnim&&!inside&&!(mode==='challenge'&&challenge.state==='paused');}
+function canInput(){return !helpOpen&&!scrambling&&!exploded&&!resetAnim&&!inside&&!opened&&!calm&&!(mode==='challenge'&&challenge.state==='paused');}
 
 function userTurn(f,n){
   lastTouch=performance.now();
@@ -742,7 +742,7 @@ function endView(V){
   if(!G.viewEnd(V)){quizBack();updateUI();save();}
 }
 const ptrs=new Map();
-function twoP(){const a=[...ptrs.values()];return {cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,ang:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)};}
+function twoP(){const a=[...ptrs.values()];return {cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,ang:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x),d:Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y)};}
 ['pointerdown','pointermove','pointerup'].forEach(t=>canvas.addEventListener(t,markDirty));
 document.addEventListener('visibilitychange',markDirty);
 canvas.addEventListener('pointerdown',e=>{
@@ -760,7 +760,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(ptrs.size===1){
     setNDC(e);ray.setFromCamera(ndc,camera);
     const hits=ray.intersectObjects(cubies,true).filter(h=>h.face&&h.object.isMesh);
-    if(hits.length&&!busy&&canInput()&&!G.viewAnim&&!G.inertia){
+    if(hits.length&&!calm&&!busy&&canInput()&&!G.viewAnim&&!G.inertia){
       const h=hits[0];const grp=groupOf(h.object);
       const wq=new M3.Quaternion();h.object.getWorldQuaternion(wq);
       const nLoc=(h.object.userData.st||h.object.userData.decal)?new M3.Vector3(0,0,1):h.face.normal.clone();
@@ -776,7 +776,7 @@ canvas.addEventListener('pointerdown',e=>{
   }else if(ptrs.size===2){
     // Two fingers: the whole cube always moves, as in the hand
     const t=twoP();
-    pd={type:'multi',cx:t.cx,cy:t.cy,ang:t.ang,V:viewStart()};
+    pd={type:'multi',cx:t.cx,cy:t.cy,ang:t.ang,d0:t.d,z0:G.zoom,V:viewStart()};
   }
 });
 canvas.addEventListener('pointermove',e=>{
@@ -796,6 +796,8 @@ canvas.addEventListener('pointermove',e=>{
     viewDrag(pd.V,t.cx-pd.cx,t.cy-pd.cy);
     viewTwist(pd.V,da);
     pd.cx=t.cx;pd.cy=t.cy;pd.ang=t.ang;
+    // spreading the fingers opens the cube (in contemplation, it comes closer)
+    if(pd.d0>20){if(calm)G.setZoom(Math.min(CALM_ZOOM[1],Math.max(CALM_ZOOM[0],pd.z0*t.d/pd.d0)));else pinchOpen(t.d/pd.d0);}
     return;
   }
   if(pd.type==='multiEnd'||e.pointerId!==pd.id)return;
@@ -834,6 +836,7 @@ function endPointer(e){
   ptrs.delete(e.pointerId);
   if(press&&press.id===e.pointerId)cancelPress();
   if(!pd)return;
+  if(ptrs.size<2&&opened)opened.hold=false;
   if(ptrs.size===0){
     if(pd.V)endView(pd.V);
     pd=null;
@@ -1109,7 +1112,7 @@ function setSkin(name){
   if(busy||queue.length||scrambling||resetAnim){setTimeout(()=>setSkin(name),150);return;}
   G.setSkin(name);cancelPress();buildCube();syncFromLogic();skinButtons();updateUI();save();
 }
-document.querySelectorAll('#skins button').forEach(b=>b.onclick=()=>setSkin(b.dataset.skin));
+document.querySelectorAll('#skins button').forEach((b,i)=>b.onclick=()=>{const before=G.skin;setSkin(b.dataset.skin);calmTap(i+1,before);});
 // Back gesture: on phones a swipe from the side of the screen means "back", and with nowhere to go back to the app
 // closes, even in the middle of turning the cube. One history entry of our own takes that swipe: it closes whatever is
 // open, and over the cube it only warns; a second swipe in a row leaves. The entry is added after a tap or a key (a
@@ -1124,6 +1127,7 @@ addEventListener('keydown',armBack,true);
 addEventListener('popstate',()=>{
   if(!backArmed)return;
   backArmed=false;
+  if(calm){closeCalm();armBack();return;}
   if(helpOpen){$('hClose').click();armBack();return;}
   if(pickerOpen){openPicker(false);armBack();return;}
   if(drawerOpen){openDrawer(false);armBack();return;}
@@ -1165,7 +1169,7 @@ document.querySelectorAll('#turnTabs button').forEach(b=>b.onclick=()=>{turnGrou
   I18N.onChange(code=>{
     sel.value=code;
     document.title=tr('app.title')+' · v'+document.documentElement.dataset.version;
-    setSaved(savedOk);updateUI();algSheet();
+    setSaved(savedOk);updateUI();algSheet();piState();
   });
   document.title=tr('app.title')+' · v'+document.documentElement.dataset.version;
 }
@@ -1197,21 +1201,133 @@ function insideFrame(dt){
   const I=inside;
   I.k=I.to?Math.min(1,I.k+dt/650):Math.max(0,I.k-dt/450);
   const e=I.k<.5?2*I.k*I.k:1-Math.pow(-2*I.k+2,2)/2;
-  for(const g of cubies){
-    const p=CUBE.frameOf(g.userData.id).p,center=CUBE.size===3&&nz(p)===1,out=(center?INSIDE_CENTER:INSIDE_AWAY)*SC*e;
-    g.position.set(p[0]*(OFF+out),p[1]*(OFF+out),p[2]*(OFF+out));
-    if(!center)g.scale.setScalar(SC*Math.max(0.001,1-e));
-  }
+  spread(e,INSIDE_AWAY,INSIDE_CENTER,true);
   // (a bit smaller meanwhile, so the open cube still fits on the screen)
   container.scale.setScalar(1-INSIDE_SHRINK*e);
   markDirty();
   if(!I.to&&!I.k){inside=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);}
 }
+// The pieces moved out along their places by e (0 … 1): the edges and corners by "away" (and shrunk away to nothing if
+// "shrink"), the centers only by "center", since they are held by the core
+function spread(e,away,center,shrink){
+  for(const g of cubies){
+    const p=CUBE.frameOf(g.userData.id).p,isCenter=CUBE.size===3&&nz(p)===1,out=(isCenter?center:away)*SC*e;
+    g.position.set(p[0]*(OFF+out),p[1]*(OFF+out),p[2]*(OFF+out));
+    if(shrink&&!isCenter)g.scale.setScalar(SC*Math.max(0.001,1-e));
+  }
+  markDirty();
+}
+// Opening the cube with two fingers: spreading them pulls the pieces apart, as far as a real cube gives when you pull
+// it, so the core and its screws show between them; letting go closes it with a snap. Only the drawing moves.
+let opened=null;   // {k: how open now, target: how open the fingers ask for, hold: fingers still on the cube}
+// (fully open when the fingers are 80% further apart; a bit smaller meanwhile, so it still fits on the screen)
+const OPEN_AWAY=0.45,OPEN_CENTER=0.3,OPEN_SPREAD=0.8,OPEN_SHRINK=0.2;
+function canOpen(){return !busy&&!queue.length&&!scrambling&&!resetAnim&&!inside&&!exploded&&!rearmAnim&&!showcase;}
+function pinchOpen(ratio){
+  const target=Math.max(0,Math.min(1,(ratio-1)/OPEN_SPREAD));
+  if(!opened){if(target<0.03||!canOpen())return;opened={k:0};G.showCore(true);stopSway();}
+  opened.target=target;opened.hold=true;
+}
+function openFrame(dt){
+  const O=opened;
+  // following the fingers closely, and when they let go, closing fast and smooth
+  if(O.hold)O.k+=(O.target-O.k)*Math.min(1,dt/50);else O.k*=Math.exp(-dt/70);
+  if(!O.hold&&O.k<0.004){opened=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);return;}
+  spread(O.k,OPEN_AWAY,OPEN_CENTER,false);
+  container.scale.setScalar(1-OPEN_SHRINK*O.k);
+}
 $('insideBtn').onclick=openInside;
 $('insideClose').onclick=()=>closeInside(false);
-// (any other button: the cube is put back first, then the button does its own thing)
-document.addEventListener('click',e=>{if(inside&&e.target.closest('button')&&!e.target.closest('#insideCard'))closeInside(true);},true);
+// (any other button: the cube is put back first, then the button does its own thing; the same if it was opened
+// with two fingers)
+document.addEventListener('click',e=>{
+  if(!e.target.closest('button'))return;
+  if(inside&&!e.target.closest('#insideCard'))closeInside(true);
+  if(opened){opened=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);}
+},true);
 $('hClose').onclick=()=>{helpOpen=false;$('help').hidden=true;};
+// Help can be made bigger or smaller by pinching it with two fingers (or with Ctrl and the mouse wheel), for people who
+// see little or whose hands are not precise: the text and the drawings grow and rearrange themselves, up to a limit.
+// It is saved. Only Help changes (CSS zoom, so the lines wrap again); the cube is not drawn meanwhile.
+const HZ_KEY='cuboRubik.byarcy.helpZoom',HZ_MIN=0.85,HZ_MAX=1.8;
+let hz=1;
+try{hz=Math.min(HZ_MAX,Math.max(HZ_MIN,+localStorage.getItem(HZ_KEY)||1));}catch(_){}
+$('help').style.setProperty('--hz',hz);
+// (y: where the fingers are, from the top of Help: what is there stays under them)
+function setHelpZoom(z,y){
+  const h=$('help'),old=hz;hz=Math.min(HZ_MAX,Math.max(HZ_MIN,z));
+  if(Math.abs(hz-old)<0.002)return;
+  const top=h.scrollTop;h.style.setProperty('--hz',hz);h.scrollTop=(top+y)*hz/old-y;
+}
+const saveHelpZoom=()=>{try{localStorage.setItem(HZ_KEY,String(hz));}catch(_){}};
+// ================= Contemplation =================
+// A quiet view of the cube alone: no buttons or panels, it drifts slowly, dragging turns it round, and pinching brings it
+// closer or further.
+const CALM_KEY='cuboRubik.byarcy.calm',CALM_CODE=[...String(Math.PI).slice(0,5).replace('.','')].map(Number),CALM_ZOOM=[0.8,2.6];
+let calm=false,calmStep=0,calmSkin=null,calmOpen=false,calmView=null;
+try{calmOpen=localStorage.getItem(CALM_KEY)==='1';}catch(_){}
+function piState(){
+  const pi=$('piBtn');pi.classList.toggle('lit',calmOpen);
+  pi.dataset.step=calmOpen?'':String(calmStep);
+  pi.setAttribute('aria-label',calmOpen?tr('calm.open'):'π');
+}
+function calmTap(digit,before){
+  if(calmOpen)return;
+  if(digit===CALM_CODE[calmStep]){if(!calmStep)calmSkin=before;calmStep++;}
+  else{calmStep=digit===CALM_CODE[0]?1:0;if(calmStep)calmSkin=before;}
+  if(calmStep===CALM_CODE.length){
+    calmOpen=true;calmStep=0;try{localStorage.setItem(CALM_KEY,'1');}catch(_){}
+    piState();playChime();
+    setTimeout(()=>{if(calmSkin)setSkin(calmSkin);openCalm(true);},700);
+    return;
+  }
+  piState();
+}
+$('piBtn').onclick=()=>{
+  if(calmOpen){openCalm(false);return;}
+  const pi=$('piBtn');if(pi.dataset.hint)return;
+  pi.dataset.hint='1';pi.textContent='3.14159…';
+  setTimeout(()=>{pi.textContent='π';delete pi.dataset.hint;},2600);
+};
+function openCalm(first){
+  if(exploded){whenAssembled(()=>openCalm(first));return;}
+  if(busy||queue.length||scrambling||resetAnim){setTimeout(()=>openCalm(first),150);return;}
+  closeInside(true);
+  helpOpen=false;$('help').hidden=true;openDrawer(false);
+  calm=true;calmView=G.getView();$('app').classList.add('calm');$('calmClose').hidden=false;
+  G.setMini(false);G.resize();lastTouch=performance.now()-1000;stopSway();
+  showTipFor($('stage'),tr(first?'calm.unlocked':'calm.hint'),first?4500:3000);
+}
+function closeCalm(){
+  if(!calm)return;
+  calm=false;$('app').classList.remove('calm');$('calmClose').hidden=true;
+  G.setZoom(1);G.setMini(true);G.resize();updateUI();
+  // (the cube turns back to how you held it)
+  if(calmView){const v=calmView;G.animView(v.yaw,v.pitch,new M3.Quaternion().fromArray(v.base),500,v.roll);}
+}
+$('calmClose').onclick=closeCalm;
+piState();
+{
+  const h=$('help');let pinch=null,wheelT=0;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  h.addEventListener('touchstart',e=>{if(e.touches.length===2)pinch={d0:dist(e.touches)||1,z0:hz};},{passive:true});
+  h.addEventListener('touchmove',e=>{
+    if(!pinch||e.touches.length!==2)return;
+    e.preventDefault();
+    const y=(e.touches[0].clientY+e.touches[1].clientY)/2-h.getBoundingClientRect().top;
+    setHelpZoom(pinch.z0*dist(e.touches)/pinch.d0,y);
+  },{passive:false});
+  const end=e=>{if(pinch&&e.touches.length<2){pinch=null;saveHelpZoom();}};
+  h.addEventListener('touchend',end);h.addEventListener('touchcancel',end);
+  // (Safari's own page zoom would take the pinch first)
+  h.addEventListener('gesturestart',e=>e.preventDefault());
+  h.addEventListener('wheel',e=>{
+    if(!e.ctrlKey)return;
+    e.preventDefault();
+    setHelpZoom(hz*Math.exp(-e.deltaY*0.01),e.clientY-h.getBoundingClientRect().top);
+    clearTimeout(wheelT);wheelT=setTimeout(saveHelpZoom,400);
+  },{passive:false});
+}
 // Help: tabs
 document.querySelectorAll('.htabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.htabs button').forEach(x=>x.classList.toggle('on',x===b));
@@ -1298,6 +1414,19 @@ function bus(node,wet){
 function noiseBuf(sec){
   const len=Math.floor(actx.sampleRate*sec),b=actx.createBuffer(1,len,actx.sampleRate),d=b.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=Math.random()*2-1;return b;
+}
+// Four soft bells (A minor)
+function playChime(){
+  ensureAudio();if(!actx||!master)return;
+  try{
+    const t=actx.currentTime,scale=[220,246.94,261.63,293.66,329.63,392,440];
+    CALM_CODE.forEach((n,i)=>{
+      const o=actx.createOscillator(),g=actx.createGain(),at=t+i*0.16;
+      o.type='sine';o.frequency.value=scale[n]*2;
+      g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(0.12,at+0.02);g.gain.exponentialRampToValueAtTime(0.0001,at+1.4);
+      o.connect(g);bus(g,0.5);o.start(at);o.stop(at+1.5);
+    });
+  }catch(e){}
 }
 // Charge: warm chord (A minor) that rises and opens up little by little
 function chargeSound(){
@@ -1583,8 +1712,10 @@ $('rearm').onclick=rearm;
 // Showcase: slow random turning so the white (and the π) shows up from time to time
 const tumble={vy:0.0003,vp:0,ty:0.0003,tp:0,next:0};
 function eggFrame(now,dt){
-  showcase=earned&&!exploded&&!inside&&isSolved()&&!pd&&!busy&&!queue.length&&!G.viewAnim&&!G.inertia&&!helpOpen&&now-lastTouch>900;
-  if(showcase&&!press){
+  showcase=earned&&!calm&&!exploded&&!inside&&isSolved()&&!pd&&!busy&&!queue.length&&!G.viewAnim&&!G.inertia&&!helpOpen&&now-lastTouch>900;
+  // (contemplation drifts the same way when left alone)
+  const drift=showcase||calm&&!pd&&!G.viewAnim&&!G.inertia&&now-lastTouch>1500;
+  if(drift&&!press){
     if(now>tumble.next){
       tumble.ty=(0.00016+Math.random()*0.00024)*(Math.random()<0.5?-1:1);
       tumble.tp=(Math.random()-0.5)*0.0005;
@@ -1660,7 +1791,7 @@ function loopBody(now){
   const dt=Math.min(50,now-(lastFrame||now));lastFrame=now;
   eggFrame(now,dt);
   // After a few seconds without touching the cube, it sways a little
-  G.idleSway(now,dt,!pd&&!busy&&!queue.length&&!scrambling&&!G.viewAnim&&!G.inertia&&!exploded&&!rearmAnim&&!resetAnim&&!press&&!showcase&&!helpOpen&&now-lastTouch>6000);
+  G.idleSway(now,dt,!pd&&!busy&&!queue.length&&!scrambling&&!G.viewAnim&&!G.inertia&&!exploded&&!rearmAnim&&!resetAnim&&!press&&!showcase&&!calm&&!helpOpen&&now-lastTouch>6000);
   const tip=$('tip');
   const tipTxt=tipDone?'':tr('hint.drag');
   if(tip.textContent!==tipTxt){tip.textContent=tipTxt;tip.hidden=!tipTxt;}
@@ -1668,8 +1799,9 @@ function loopBody(now){
   // Up to 60 frames per second while something moves, 30 in slow animations and none if nothing changes
   const moving=exploded&&!rearmAnim&&flying().some(g=>g.userData.v&&!g.userData.sleep);
   if(inside)insideFrame(dt);
-  const fast=busy||queue.length||G.viewAnim||G.inertia||pd||press||moving||sparks||rearmAnim||resetAnim||flashT||inflow||(inside&&inside.k!==inside.to);
-  const slow=G.swayAmp>0||showcase||piMats.some(m=>m.opacity>0.002);
+  if(opened)openFrame(dt);
+  const fast=busy||queue.length||G.viewAnim||G.inertia||pd||press||moving||sparks||rearmAnim||resetAnim||flashT||inflow||(inside&&inside.k!==inside.to)||opened;
+  const slow=G.swayAmp>0||showcase||calm||piMats.some(m=>m.opacity>0.002);
   if(G.isDirty()||now-lastDraw>=(fast?15:slow?32:Infinity)){lastDraw=now;G.render();}
 }
 let lastDraw=0;
