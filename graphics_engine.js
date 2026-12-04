@@ -257,6 +257,21 @@ function TileGeometry(w,r,depth,bevel,curveSeg=6,bevelSeg=2){
   for(let ri=0;ri<last;ri++)for(let i=0;i<n;i++){const a=P(ri,i),b=P(ri,i+1),c=P(ri+1,i+1),d=P(ri+1,i);tri(a,b,c);tri(a,c,d);}
   const g=new BufferGeometry();g.setAttribute('position',F32(pos));g.setAttribute('normal',F32(nor));return g;
 }
+// Surface of revolution around the y axis: «profile» is a list of [radius, y] points from bottom to top, turned in «seg»
+// steps. Normals follow the profile, so it looks smooth; a point given twice makes a sharp edge there.
+function LatheGeometry(profile,seg=24){
+  const pos=[],nor=[],idx=[],n=profile.length;
+  for(let i=0;i<n;i++){
+    const [r,y]=profile[i],a=profile[Math.max(0,i-1)],b=profile[Math.min(n-1,i+1)];
+    // the profile's direction here, turned a quarter outward
+    let tr=b[0]-a[0],ty=b[1]-a[1];
+    if(!tr&&!ty){const c=i>0?profile[i-1]:profile[i+1];tr=(r-c[0])*(i>0?1:-1);ty=(y-c[1])*(i>0?1:-1);}
+    const l=Math.hypot(tr,ty)||1,nr=ty/l,ny=-tr/l;
+    for(let j=0;j<=seg;j++){const t=j/seg*Math.PI*2,c=Math.cos(t),sn=Math.sin(t);pos.push(r*c,y,r*sn);nor.push(nr*c,ny,nr*sn);}
+  }
+  for(let i=0;i<n-1;i++)for(let j=0;j<seg;j++){const a=i*(seg+1)+j,b=a+seg+1;idx.push(a,b,a+1,b,b+1,a+1);}
+  const g=new BufferGeometry();g.setIndex(idx);g.setAttribute('position',F32(pos));g.setAttribute('normal',F32(nor));return g;
+}
 // Edges where the faces form an angle (or open borders)
 function EdgesGeometry(geo,thresholdDeg=1){
   const p=geo.attributes.position,ix=geo.index,cnt=ix?ix.count:p.count,th=Math.cos(thresholdDeg*DEG),map=new Map(),out=[];
@@ -674,7 +689,7 @@ class WebGLRenderer{
 }
 const _cc=new Color(),_pv=new Matrix4(),_cp=new Vector3(),_im=new Matrix4(),_idm=new Matrix4();
 
-root.M3={Vector2,Vector3,Quaternion,Matrix4,Color,BufferAttribute,BufferGeometry,BoxGeometry,PlaneGeometry,TileGeometry,EdgesGeometry,
+root.M3={Vector2,Vector3,Quaternion,Matrix4,Color,BufferAttribute,BufferGeometry,BoxGeometry,PlaneGeometry,TileGeometry,LatheGeometry,EdgesGeometry,
   CanvasTexture,MeshBasicMaterial,MeshLambertMaterial,MeshPhongMaterial,PointsMaterial,LineBasicMaterial,
   Object3D,Group,Scene,Mesh,InstancedMesh,Points,LineSegments,AmbientLight,HemisphereLight,DirectionalLight,PointLight,PerspectiveCamera,
   Raycaster,Plane,WebGLRenderer,NormalBlending,AdditiveBlending,FrontSide,DoubleSide};
@@ -702,6 +717,10 @@ const LOOK={
   plain:{size:0.995,round:0.045,inner:0.15,faces:{U:0xf3f0ea,D:0xfff000,F:0x66dd2b,B:0x1f8fff,R:0xff1f4f,L:0xff7f1a},specular:0x141414,shininess:10,glow:0,ao:0.75,
     lights:{ambient:[0xffffff,0.12],hemi:[0xffffff,0x6f655a,0.28],
       dir:[[0xffffff,0.62,[2,9,5]],[0xfff1e0,0.22,[8,2,6]],[0xdde6ff,0.15,[-6,3,-5]],[0xffffff,0.06,[-2,-6,3]]]}},
+  // The core (scene units of the 3×3): the ball in the middle (hub), its six arms (radius, how far out they reach, a
+  // collar where the center sits) and its plastic: grey, light enough to stand out from the black pieces, or light grey
+  // with the stickerless skins, as on real ones. The 2×2 has only the ball (ball2, in its own units).
+  core:{hub:0.3,arm:0.1,reach:0.8,collar:0.45,ball2:0.42,seg:28,color:0x8a8896,plain:0xd6d1c7,specular:0x555555,shininess:30},
   miniBg:0x0d0221,
   neon:[0xff2e97,0x00e5ff,0x8b5cf6],
   camera:{pos:[6,5.4,8.6],fov:32,near:1,far:60},   // high near = more depth precision on phones
@@ -767,9 +786,11 @@ const ZV=new M3.Vector3(0,0,1);
 // classic: rounded cubes with flat stickers. sphere: the same puzzle cut out of a ball. Each piece is its cell of the
 // grid cut by the ball, with soft edges, so the layers still turn on flat cuts; its stickers are the parts of the ball
 // nearest each face (as on a real puzzle ball), so a corner shows three colors and an edge two. stickerless: the
-// plastic of each face is its color, up to the rounded edges of the piece.
-const SKINS=['classic','stickerless','sphere'];
+// plastic of each face is its color, up to the rounded edges of the piece. spherePlain: the ball in colored plastic,
+// with no black body (each piece split among its faces as on the ball's stickers).
+const SKINS=['classic','stickerless','sphere','spherePlain'];
 let skin='classic';
+const isBall=()=>skin==='sphere'||skin==='spherePlain',isPlain=()=>skin==='stickerless'||skin==='spherePlain';
 const shapes=new Map();   // sphere geometries, by size and piece (they depend on where the piece starts)
 const BIG=50;
 // The cell of the piece at p (grid -1..1), in scene units: [from, to] on each axis; an outer layer is open outward
@@ -837,7 +858,7 @@ function sphereOutline(p,d){
 }
 // Where the sticker of the piece at p facing d is, and which way it faces (for the marks drawn on it)
 function stickerSpot(p,d){
-  if(skin!=='sphere')return {pos:p.map((v,i)=>v+d[i]*0.54),n:d};
+  if(!isBall())return {pos:p.map((v,i)=>v+d[i]*0.54),n:d};
   const {q,lift,Rs}=sphereOutline(p,d),X=lift(q[0],q[1]);
   return {pos:X,n:X.map(x=>x/Rs)};
 }
@@ -964,13 +985,71 @@ function plainParts(dirs){
     return g;
   });
 }
+// The ball in colored plastic: the body of a ball piece split exactly among its faces. Each bit goes to the face it is
+// most toward, measured from the middle of the ball (as the ball's stickers), so the line between two colors is a cut
+// through the middle of the ball (a plane through the middle); the triangles that cross it are cut along it. The same
+// shade as stickerless darkens the cuts between pieces and the inside.
+function ballParts(p,dirs){
+  const src=shape(p.join(','),()=>sphereBody(p)),P=src.attributes.position,N=src.attributes.normal,ix=src.index.array,S=LOOK.sphere,cell=cellOf(p);
+  const parts=dirs.map(d=>({d,inv:new M3.Quaternion().setFromUnitVectors(ZV,new M3.Vector3(...d)).invert(),pos:[],nor:[],col:[]}));
+  const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+  const shade=x=>{
+    const X=x.map((v,i)=>v*SC+p[i]*OFF),depth=(S.radius-Math.hypot(...X))/SC;let occ=0;
+    for(let i=0;i<3;i++)for(const b of cell[i]){
+      if(Math.abs(b)>=BIG)continue;
+      occ=Math.max(occ,ss(0.09,0,(Math.abs(X[i]-b)-S.gap/2)/SC)*ss(0,0.07,depth));
+    }
+    occ=Math.max(occ,ss(0.15,0.5,depth));
+    return 1-LOOK.plain.ao*occ;
+  };
+  const dot=(d,x)=>d[0]*x[0]+d[1]*x[1]+d[2]*x[2];
+  const mix=(A,B,t)=>({x:A.x.map((v,i)=>v+(B.x[i]-v)*t),n:A.n.map((v,i)=>v+(B.n[i]-v)*t)});
+  // the part of a polygon where f >= 0 (Sutherland-Hodgman)
+  const clip=(poly,f)=>{
+    const out=[];
+    for(let i=0;i<poly.length;i++){
+      const A=poly[i],B=poly[(i+1)%poly.length],fa=f(A.x),fb=f(B.x);
+      if(fa>=0)out.push(A);
+      if((fa>=0)!==(fb>=0))out.push(mix(A,B,fa/(fa-fb)));
+    }
+    return out;
+  };
+  // each point once: where it is, its normal, its shade and the face it is most toward
+  const pts=[];
+  for(let k=0;k<P.count;k++){
+    const x=[P.getX(k),P.getY(k),P.getZ(k)];let best=0;
+    for(let j=1;j<parts.length;j++)if(dot(parts[j].d,x)>dot(parts[best].d,x))best=j;
+    pts.push({x,n:[N.getX(k),N.getY(k),N.getZ(k)],a:shade(x),part:best});
+  }
+  const v=new M3.Vector3(),w=new M3.Vector3();
+  const put=(part,V)=>{
+    v.set(...V.x).applyQuaternion(part.inv);w.set(...V.n).normalize().applyQuaternion(part.inv);
+    const a=V.a??shade(V.x);part.pos.push(v.x,v.y,v.z);part.nor.push(w.x,w.y,w.z);part.col.push(a,a,a);
+  };
+  for(let i=0;i<ix.length;i+=3){
+    const tri=[pts[ix[i]],pts[ix[i+1]],pts[ix[i+2]]];
+    // (most triangles are all on one face; only the ones on a line between two colors are cut)
+    if(tri[0].part===tri[1].part&&tri[1].part===tri[2].part){for(const V of tri)put(parts[tri[0].part],V);continue;}
+    for(const part of parts){
+      let poly=tri;
+      for(const o of parts)if(o!==part&&poly.length)poly=clip(poly,x=>dot(part.d,x)-dot(o.d,x));
+      for(let k=1;k<poly.length-1;k++){put(part,poly[0]);put(part,poly[k]);put(part,poly[k+1]);}
+    }
+  }
+  return parts.map(q=>{
+    const g=new M3.BufferGeometry();
+    g.setAttribute('position',new M3.BufferAttribute(new Float32Array(q.pos),3));g.setAttribute('normal',new M3.BufferAttribute(new Float32Array(q.nor),3));
+    g.setAttribute('color',new M3.BufferAttribute(new Float32Array(q.col),3));
+    return g;
+  });
+}
 const shape=(k,make)=>{k=OFF+'|'+SC+'|'+k;if(!shapes.has(k))shapes.set(k,make());return shapes.get(k);};
-function setSkin(name){if(!SKINS.includes(name))return;skin=name;studioLights.visible=skin==='stickerless';neonLights.visible=!studioLights.visible;markDirty();}
+function setSkin(name){if(!SKINS.includes(name))return;skin=name;studioLights.visible=isPlain();neonLights.visible=!studioLights.visible;markDirty();}
 // The colors of the faces for this skin
-const faceColors=()=>skin==='stickerless'?LOOK.plain.faces:LOOK.faces;
+const faceColors=()=>isPlain()?LOOK.plain.faces:LOOK.faces;
 // How far out the marks over a face go: the round arrow on a face, and the straight ones on the side of a layer
-const faceOut=()=>skin==='sphere'?LOOK.sphere.radius+0.06:1.56;
-const sideOut=layer=>skin==='sphere'?Math.sqrt(Math.max(0,LOOK.sphere.radius**2-(layer*OFF)**2))+0.14:1.56;
+const faceOut=()=>isBall()?LOOK.sphere.radius+0.06:1.56;
+const sideOut=layer=>isBall()?Math.sqrt(Math.max(0,LOOK.sphere.radius**2-(layer*OFF)**2))+0.14:1.56;
 // cubies: one group per piece; stickerMats: material of each sticker; decalMats: materials of the marks
 const cubies=[],stickerMats=[],decalMats=[];
 // SC: scale of each piece; OFF: spacing between piece centers
@@ -978,12 +1057,12 @@ let SC=1,OFF=1;
 function stickerDirs(p){const out=[];for(let a=0;a<3;a++)if(p[a]){const d=[0,0,0];d[a]=p[a];out.push(d);}return out;}
 // One piece: black body and its stickers (matOf gives the material of each one)
 function makePiece(p,matOf,off){
-  const ball=skin==='sphere',plain=skin==='stickerless',pk=p.join(','),dirs=stickerDirs(p);
+  const ball=isBall(),plain=isPlain(),pk=p.join(','),dirs=stickerDirs(p);
   // (stickerless: no black body, the colored parts are the whole piece)
   const g=new M3.Group();if(!plain)g.add(new M3.Mesh(ball?shape(pk,()=>sphereBody(p)):bodyGeo,bodyMat));const st=[];
-  const parts=plain?shape('plain|'+pk,()=>plainParts(dirs)):null;
+  const parts=plain?ball?shape('ballplain|'+pk,()=>ballParts(p,dirs)):shape('plain|'+pk,()=>plainParts(dirs)):null;
   for(const [i,d] of dirs.entries()){
-    const m=new M3.Mesh(ball?shape(pk+'|'+d.join(','),()=>sphereSticker(p,d)):plain?parts[i]:stGeo,matOf(d)),dv=new M3.Vector3(...d);
+    const m=new M3.Mesh(plain?parts[i]:ball?shape(pk+'|'+d.join(','),()=>sphereSticker(p,d)):stGeo,matOf(d)),dv=new M3.Vector3(...d);
     if(!ball&&!plain)m.position.copy(dv).multiplyScalar(off);m.quaternion.setFromUnitVectors(ZV,dv);m.userData.st=true;
     g.add(m);st.push({d,m});
   }
@@ -997,7 +1076,7 @@ function buildCube({pieces,scale,offset,colorOf,decalOf}){
   SC=scale;OFF=offset;
   for(const {p,id} of pieces){
     const {g}=makePiece(p,d=>{
-      const col=colorOf(d),P=LOOK.plain,mat=skin==='stickerless'
+      const col=colorOf(d),P=LOOK.plain,mat=isPlain()
         ?new M3.MeshPhongMaterial({color:col,emissive:col,emissiveIntensity:P.glow,specular:P.specular,shininess:P.shininess,vertexColors:true,userData:{glow:P.glow}})
         :new M3.MeshLambertMaterial({color:col,emissive:col,emissiveIntensity:STICKER_GLOW});
       stickerMats.push(mat);return mat;
@@ -1006,7 +1085,7 @@ function buildCube({pieces,scale,offset,colorOf,decalOf}){
     const tex=decalOf(p);
     if(tex){
       const pm=new M3.Mesh(decalGeo,new M3.MeshBasicMaterial({map:tex,transparent:true,opacity:0,depthWrite:false}));
-      if(skin==='sphere'){
+      if(isBall()){
         // on the ball, laid on its sticker, just above it
         const s=stickerSpot(p,[0,1,0]),k=1+0.03/LOOK.sphere.radius;
         pm.position.set((s.pos[0]*k-p[0]*OFF)/SC,(s.pos[1]*k-p[1]*OFF)/SC,(s.pos[2]*k-p[2]*OFF)/SC);pm.quaternion.setFromUnitVectors(ZV,new M3.Vector3(...s.n));
@@ -1015,7 +1094,44 @@ function buildCube({pieces,scale,offset,colorOf,decalOf}){
     }
     container.add(g);cubies.push(g);
   }
+  buildCore(pieces.length===8?2:3,isPlain());
   markDirty();
+}
+// ================= The core =================
+// What a real cube is built on: a ball in the middle with six arms, one under each center (the centers are screwed to it,
+// so they can spin but never leave their place). Hidden at rest (the pieces cover it); shown when the cube explodes or
+// when you look inside. It turns with the centers (setCoreFrame, and in animateLayer with the middle layers and the
+// whole cube), not with a face turn. The 2×2 has no centers to hold: only the ball.
+const core=new M3.Group();core.visible=false;
+function coreGeometries(){
+  const C=LOOK.core,h=C.hub,a=C.arm,ball=r=>{const pts=[];for(let i=0;i<=16;i++){const t=i/16*Math.PI;pts.push([r*Math.sin(t),-r*Math.cos(t)]);}return pts;};
+  // an arm along +y: it grows out of the ball with a soft root, a collar, and a rounded end inside the center
+  const arm=[[0.001,h*0.55],[a*1.75,h*0.72],[a*1.3,h+0.02],[a,h+0.09],[a,C.collar-0.03],[a,C.collar-0.03],[a*1.45,C.collar-0.02],[a*1.45,C.collar+0.03],
+    [a*1.45,C.collar+0.03],[a,C.collar+0.04],[a,C.collar+0.04],[a,C.reach-0.03],[a*0.75,C.reach],[0.001,C.reach]];
+  return {hub:M3.LatheGeometry(ball(h),C.seg),arm:M3.LatheGeometry(arm,C.seg),ball2:M3.LatheGeometry(ball(C.ball2),C.seg)};
+}
+let coreGeo=null;
+function buildCore(size,plainCore){
+  const C=LOOK.core;coreGeo=coreGeo||coreGeometries();
+  while(core.children.length)core.remove(core.children[0]);
+  const mat=new M3.MeshPhongMaterial({color:plainCore?C.plain:C.color,specular:C.specular,shininess:C.shininess});
+  if(size===2)core.add(new M3.Mesh(coreGeo.ball2,mat));
+  else{
+    core.add(new M3.Mesh(coreGeo.hub,mat));
+    for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
+      const m=new M3.Mesh(coreGeo.arm,mat);m.quaternion.setFromUnitVectors(new M3.Vector3(0,1,0),new M3.Vector3(...d));core.add(m);
+    }
+  }
+  core.position.set(0,0,0);core.scale.setScalar(SC);
+  if(core.parent!==container){if(core.parent)core.parent.remove(core);container.add(core);}
+}
+// F: how the cube is held (CUBE.frame(): where its x, y and z point now)
+function setCoreFrame(F){core.quaternion.copy(orientFrom(F));if(core.parent===container)core.position.set(0,0,0);markDirty();}
+function showCore(on){core.visible=!!on;markDirty();}
+// A turn that ends near one of the 24 ways of holding a cube, made exact (after an animation)
+function snapTurn(q){
+  const cols=[[1,0,0],[0,1,0],[0,0,1]].map(v=>{const w=new M3.Vector3(...v).applyQuaternion(q);return [Math.round(w.x),Math.round(w.y),Math.round(w.z)];});
+  q.copy(orientFrom(cols));
 }
 // frame: where a piece is and how it is turned, as the cube logic gives it (CUBE.frameOf): p = position,
 // R = its three columns (where the piece's own x, y and z point now)
@@ -1033,12 +1149,16 @@ let dirty=true;const markDirty=()=>{dirty=true;};
 // when done, sync(g) puts each piece in its exact place
 function animateLayer(a,l,total,dur,sync,done){
   const layers=[].concat(l),mem=cubies.filter(g=>layers.includes(Math.round(g.position.getComponent(a))));
+  // (the core turns with the middle layer, or with every layer: the whole cube)
+  const withCore=core.parent===container&&(layers.includes(0)||layers.includes(-1)&&layers.includes(1));
   const pivot=new M3.Group();container.add(pivot);
   mem.forEach(g=>pivot.attach(g));
+  if(withCore)pivot.attach(core);
   const finish=()=>{
     pivot.quaternion.setFromAxisAngle(AXES[a],total);
     pivot.updateMatrixWorld(true);
     mem.forEach(g=>container.attach(g));
+    if(withCore){container.attach(core);snapTurn(core.quaternion);core.position.set(0,0,0);}
     container.remove(pivot);
     mem.forEach(sync);
     done();
@@ -1163,8 +1283,8 @@ function render(){
   renderer.setScissorTest(false);
 }
 
-return {canvas,scene,camera,container,camDir,rightW,upT,MINI,STICKER_GLOW,cubies,stickerMats,decalMats,
-  buildCube,syncGroup,orientFrom,SKINS,setSkin,get skin(){return skin;},faceColors,stickerSpot,faceOut,sideOut,animateLayer,markDirty,isDirty:()=>dirty,
+return {canvas,scene,camera,container,camDir,rightW,upT,MINI,STICKER_GLOW,cubies,stickerMats,decalMats,core,
+  buildCube,syncGroup,setCoreFrame,showCore,orientFrom,SKINS,setSkin,get skin(){return skin;},faceColors,stickerSpot,faceOut,sideOut,animateLayer,markDirty,isDirty:()=>dirty,
   normAng,animView,viewStart,viewDrag,viewTwist,viewEnd,turnView,stepView,getView,setView,idleSway,stopSway,
   resize,render,base,
   get yaw(){return yaw;},get pitch(){return pitch;},get roll(){return roll;},get viewAnim(){return viewAnim;},get inertia(){return inertia;},get swayAmp(){return swayAmp;}};

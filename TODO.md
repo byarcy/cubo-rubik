@@ -85,7 +85,52 @@ gaps (vertex colors), pieces that almost touch, and the real shape (`plainBox`: 
 between two inner sides, so each face has big round corners toward the inside and a dark hole where four pieces meet).
 Each kind of piece is made once and turned (`plainShape`), about 90 ms on a desktop.
 
+Done (v0.61): **stickerless sphere**, the ball in colored plastic (`ballParts` in `graphics_engine.js`). The body of
+each ball piece (`sphereBody`, shared with the sphere) is split exactly among its faces, as the ball's stickers are: the
+line between two colors is a plane through the middle of the ball, and the triangles on it are cut along it. It has the
+stickerless colors, light and shade. About 150 ms on a desktop the first time for each size. The four pictures in Help
+shrink on narrow screens.
+
 - [ ] More skins: white body, high contrast (easier to tell apart).
+
+## A realistic core (phases 1 to 3 done, v0.61)
+
+Until v0.60 there was no core: the 3×3 was 26 rounded boxes (`makePiece` in `graphics_engine.js`), solid to the middle,
+and when it exploded the six centers flew off on their own, which can't happen on a real cube (they are screwed to the
+core). The core is hidden at rest, so it is only drawn when it can be seen (nothing more to draw while playing).
+
+What a real one is like: a hub in the middle with six arms; each center is a cap on a tube that slides over its arm, held
+by a screw and a spring, so it can spin but never leaves its place; the edges hold on under the rims of the centers, and
+the corners under the edges. The 2×2 has no visible centers: its core is a ball with six hidden ones.
+
+- [x] **Phase 1 · The core as a part of the scene (done, v0.61).** `M3.LatheGeometry` (a profile turned around an axis)
+  gives the hub and the six arms, each with a soft root, a collar where the center sits and a rounded end. There are no
+  screws or springs: on a real one they are hidden inside the centers. The `core` group in `GraphicsEngine` is built
+  with the pieces (`LOOK.core`: sizes and plastic; grey for the classic cube and the sphere, light grey for the
+  stickerless skins). It follows the centers, not the pieces: `setCoreFrame(CUBE.frame())` (on the 2×2, the reference
+  corner) after every change, and `animateLayer` takes it along in a turn of a middle layer or of the whole cube (then it
+  is snapped to the nearest quarter turn), so it stays still in a face turn. On the 2×2, only the ball.
+- [x] **Phase 2 · The explosion keeps the core with its centers (done, v0.61).** The core and the six centers fly as one
+  body (`coreBody` in `game_controller.js`: slower, less spin) while the edges and corners scatter around it; it lands
+  lying on one arm. `collideBody` pushes the free pieces off the body's parts (its middle and its centers), so a piece
+  can rest on it. The reassembly (`rearm`) brings the body back to the cube's place and each piece onto it, and hides the
+  core again.
+- [x] **Phase 3 · "Inside the cube", for beginners (done, v0.61).** In Help (How to use, after the list): a short
+  paragraph and the LOOK INSIDE button. The edges and corners fly out along their directions and shrink to nothing, the
+  centers move a little apart, and only the core with its six centers is left. (A first try only slid the pieces half a
+  piece away, but then the front corner hid the core from every view.) A card under the cube says what a beginner needs:
+  the centers never move relative to each other, so each one tells the color of its face (on the 2×2: choose a corner and
+  solve around it); DONE puts everything back. It changes nothing in the cube's logic, so it works scrambled, with any
+  skin and in any mode, and any other button closes it at once and does its job. It is not offered at the start of
+  lesson 1 (yet).
+- [ ] **Phase 4 (optional, decided after phase 3) · Real inner shapes.** Hollow pieces with their feet (edges under the
+  centers, corners under the edges) would show, in the middle of a turn, the round track of the layer and a glimpse of
+  the core instead of flat faces. The costliest one: new shapes for the four skins and more triangles to draw on a
+  phone, so measure first.
+
+Checks: the tests don't draw, so each phase was checked in the browser pane (the core follows M, E, S, r and x; the
+explosion and the reassembly; the inside view on the 3×3 and the 2×2, with the classic cube and the stickerless sphere).
+On a phone: see "Pending checks".
 
 ## Languages
 
@@ -168,4 +213,5 @@ Ideas left from that review:
 - [ ] Check on a real phone: a few lessons, the 2×2, and dragging a middle row with a finger (in the browser pane, with a mouse, the turns menu groups, x, dragging the middle column, Undo and the drawings of Help · Notation were checked, v0.43).
 - [ ] Check on a real phone (v0.48 to v0.50): the sphere, the stickerless cube (turning, the marks of Practice, the 2×2) and the back swipe from the side of the screen (it closes what is open, warns over the cube, and a second swipe leaves).
 - [ ] Check on a real phone (v0.59 and v0.60, CFOP): the method selector (Layer by layer · CFOP (beginner)) at the top of the lesson list, and going back and forth keeps each method's lessons done; in 1 · Cross and 2 · F2L, at the guided level, a turn other than the plan's that brings the cross or the pair closer goes on with the note "Another way: that works too"; in F2L, turning a side face before the step starts gives a new plan that begins by undoing it (not "it came apart"), and in the middle of a step a turn that leads nowhere asks to undo; the F2L turns look like a person's (the yellow layer and the faces of the slot); the first F2L exercise starts with no noticeable wait; lessons 3 to 6 and the CFOP sheet in Help · Algorithms; the full CFOP solve with hints (a hint asked in the middle of an insertion stays on the same pair), Repeat and Recognize.
+- [ ] Check on a real phone (v0.61): Help · LOOK INSIDE on the 3×3 and the 2×2 (the pieces fly out, the core with its centers, the card, DONE, and another button closing it); the explosion (the core with its centers lands on an arm, the pieces rest around it and on it, REASSEMBLE); the stickerless sphere on the 3×3 and the 2×2 (how long the first build takes, turning, the marks of Practice); the frame rate.
 - [ ] Retake the README screenshots: the current ones show lessons 1 and 2 in English and the interface before the light practice panel (v0.41).

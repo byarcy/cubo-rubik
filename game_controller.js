@@ -62,7 +62,7 @@ function buildCube(){
   focusId=undefined;focusMats=[];
 }
 const syncGroup=g=>G.syncGroup(g,CUBE.frameOf(g.userData.id));
-function syncFromLogic(){cubies.forEach(syncGroup);markDirty();}
+function syncFromLogic(){cubies.forEach(syncGroup);G.setCoreFrame(CUBE.frame());markDirty();}
 function applySnap(s){CUBE.applySnap(s);syncFromLogic();}
 
 // ================= Animation and queue =================
@@ -110,7 +110,7 @@ function viewMap(){
   const R=pick(rightW,[F,OPP[F],U,OPP[U]]);
   return {F,B:OPP[F],U,D:OPP[U],R,L:OPP[R]};
 }
-function canInput(){return !helpOpen&&!scrambling&&!exploded&&!resetAnim&&!(mode==='challenge'&&challenge.state==='paused');}
+function canInput(){return !helpOpen&&!scrambling&&!exploded&&!resetAnim&&!inside&&!(mode==='challenge'&&challenge.state==='paused');}
 
 function userTurn(f,n){
   lastTouch=performance.now();
@@ -1170,6 +1170,47 @@ document.querySelectorAll('#turnTabs button').forEach(b=>b.onclick=()=>{turnGrou
   document.title=tr('app.title')+' · v'+document.documentElement.dataset.version;
 }
 $('helpBtn').onclick=()=>{helpOpen=true;$('help').hidden=false;};
+// ================= Inside the cube =================
+// How a cube is built, drawn on the cube itself: the edges and corners fly out and away, the centers rise a little on
+// their arms, and what is left is the core holding the six centers (so they never move relative to each other), as a
+// real cube taken apart. On the 2×2, the ball its corners hold on to.
+// Only the drawing moves, the cube's logic stays as it is, so it works scrambled, with any skin and in any mode.
+// Meanwhile dragging turns the view; its button closes it slowly, and any other button puts it back at once.
+let inside=null;   // {k: 0 closed … 1 open, to: 1 opening or 0 closing}
+const INSIDE_AWAY=1.6,INSIDE_CENTER=0.24,INSIDE_SHRINK=0.1;
+function openInside(){
+  if(busy||queue.length||scrambling||resetAnim||press)return;
+  if(exploded){whenAssembled(openInside);return;}
+  helpOpen=false;$('help').hidden=true;
+  if(!inside)inside={k:0};
+  inside.to=1;G.showCore(true);
+  const c=$('insideCard'),two=CUBE.size===2;
+  c.children[0].hidden=two;c.children[1].hidden=!two;c.hidden=false;$('stage').classList.add('inside');
+  lastTouch=performance.now();stopSway();markDirty();
+}
+function closeInside(now){
+  if(!inside)return;
+  inside.to=0;$('insideCard').hidden=true;$('stage').classList.remove('inside');
+  if(now){inside.k=0;insideFrame(0);}
+}
+function insideFrame(dt){
+  const I=inside;
+  I.k=I.to?Math.min(1,I.k+dt/650):Math.max(0,I.k-dt/450);
+  const e=I.k<.5?2*I.k*I.k:1-Math.pow(-2*I.k+2,2)/2;
+  for(const g of cubies){
+    const p=CUBE.frameOf(g.userData.id).p,center=CUBE.size===3&&nz(p)===1,out=(center?INSIDE_CENTER:INSIDE_AWAY)*SC*e;
+    g.position.set(p[0]*(OFF+out),p[1]*(OFF+out),p[2]*(OFF+out));
+    if(!center)g.scale.setScalar(SC*Math.max(0.001,1-e));
+  }
+  // (a bit smaller meanwhile, so the open cube still fits on the screen)
+  container.scale.setScalar(1-INSIDE_SHRINK*e);
+  markDirty();
+  if(!I.to&&!I.k){inside=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);}
+}
+$('insideBtn').onclick=openInside;
+$('insideClose').onclick=()=>closeInside(false);
+// (any other button: the cube is put back first, then the button does its own thing)
+document.addEventListener('click',e=>{if(inside&&e.target.closest('button')&&!e.target.closest('#insideCard'))closeInside(true);},true);
 $('hClose').onclick=()=>{helpOpen=false;$('help').hidden=true;};
 // Help: tabs
 document.querySelectorAll('.htabs button').forEach(b=>b.onclick=()=>{
@@ -1377,6 +1418,9 @@ function keepOnDrawnFloor(g,v){
     if(!moved)break;
   }
 }
+// What flies after the explosion: the loose pieces and the core with its centers
+let coreBody=null;
+const flying=()=>coreBody?[...cubies,coreBody]:cubies;
 // Collisions between pieces: they don't pass through each other; if they don't fit on the floor, they pile up. At rest they "sleep" and stop moving.
 const PH=()=>0.98*SC,PW=()=>1.04*SC,HALF=()=>0.5*SC;
 function collide(){
@@ -1408,13 +1452,48 @@ function collide(){
     }
   }
 }
+// The core with its centers is heavy: a piece that meets one of its parts (a center, or the core between them) is
+// pushed away, and the body doesn't move
+function collideBody(){
+  if(!coreBody)return;
+  const B=coreBody.userData,PIECE_H=PH(),PIECE_W=PW(),parts=[coreBody.position];
+  for(const c of coreBody.children)if(c!==G.core)parts.push(c.getWorldPosition(new M3.Vector3()));
+  for(const A of cubies){
+    const a=A.userData;if(!a.v||(a.sleep&&B.sleep))continue;
+    for(const P of parts){
+      const dx=A.position.x-P.x,dy=A.position.y-P.y,dz=A.position.z-P.z;
+      if(Math.abs(dy)>=PIECE_H)continue;
+      const h=Math.hypot(dx,dz);if(h>=PIECE_W)continue;
+      const pv=PIECE_H-Math.abs(dy),ph=PIECE_W-h;
+      if(a.sleep){a.sleep=false;a.still=0;}
+      if(pv<ph&&dy>0){
+        // on top of it: it rests there (sliding off if it is near the edge)
+        A.position.y+=pv;if(a.v.y<0)a.v.y=0;a.v.x*=0.9;a.v.z*=0.9;a.rest=true;
+        if(h>0.3*SC){a.v.x+=dx/h*0.12;a.v.z+=dz/h*0.12;}
+      }else{
+        const nx=h<1e-4?1:dx/h,nzz=h<1e-4?0:dz/h;
+        A.position.x+=nx*ph;A.position.z+=nzz*ph;
+        const vn=a.v.x*nx+a.v.z*nzz;if(vn<0){a.v.x-=nx*vn*1.2;a.v.z-=nzz*vn*1.2;}
+      }
+    }
+  }
+}
 function explode(){
   const sn=press&&press.snd;press=null;stopSound(sn);hideRods();inflowStop();
   exploded=true;showcase=false;earned=false;pd=null;ptrs.clear();
   openDrawer(false);
   boomSound();flashT=performance.now();boomT=flashT;
   container.updateMatrixWorld(true);
+  // the core and the six centers screwed to it fly as one heavy body (on the 2×2, the core alone): slower, turning less
+  coreBody=new M3.Group();scene.add(coreBody);
+  coreBody.position.copy(container.position);coreBody.quaternion.copy(container.quaternion);coreBody.updateMatrixWorld(true);
+  const held=CUBE.size===3?cubies.filter(g=>nz(g.userData.id.split(',').map(Number))===1):[];
+  coreBody.attach(G.core);held.forEach(g=>{coreBody.attach(g);g.userData.v=null;});G.showCore(true);
+  Object.assign(coreBody.userData,{v:new M3.Vector3((Math.random()-0.5)*0.8+0.3,3.2+Math.random()*1.4,(Math.random()-0.5)*0.8+0.4),
+    w:new M3.Vector3((Math.random()-0.5)*4,(Math.random()-0.5)*4,(Math.random()-0.5)*4),half:(CUBE.size===3?1.5:LOOK.core.ball2)*SC,
+    sleep:false,still:0,flat:null,slid:0});
   cubies.forEach(g=>{
+    if(held.includes(g))return;
     scene.attach(g);
     const dir=g.position.clone();if(dir.lengthSq()<0.01)dir.set(0,1,0);dir.normalize();
     g.userData.v=dir.multiplyScalar(2.2+Math.random()*2.2).add(new M3.Vector3((Math.random()-0.5)*1.6+0.6,4+Math.random()*3,(Math.random()-0.5)*1.6+1.0));
@@ -1440,21 +1519,22 @@ function explode(){
 let boomT=0;const _qs=new M3.Quaternion(),_ws=new M3.Vector3();
 function physics(dt,cubes){
   if(cubes){
-    for(const g of cubies){
+    for(const g of flying()){
       const u=g.userData;if(!u.v||u.sleep)continue;
+      const hf=u.half||HALF();
       u.v.y-=16*dt;
       g.position.addScaledVector(u.v,dt);
       u.rest=false;
-      if(g.position.y<FLOOR+HALF()){
-        g.position.y=FLOOR+HALF();
+      if(g.position.y<FLOOR+hf){
+        g.position.y=FLOOR+hf;
         if(Math.abs(u.v.y)>1.2)u.v.y=-u.v.y*0.35;else u.v.y=0;
         u.v.x*=0.72;u.v.z*=0.72;u.w.multiplyScalar(0.6);
       }
-      if(g.position.y<=FLOOR+HALF()+0.001&&u.v.y===0)u.rest=true;
+      if(g.position.y<=FLOOR+hf+0.001&&u.v.y===0)u.rest=true;
     }
     // at first the pieces come out together: collisions start once they have separated
-    if(performance.now()-boomT>350)for(let k=0;k<3;k++)collide();
-    for(const g of cubies){
+    if(performance.now()-boomT>350)for(let k=0;k<3;k++){collide();collideBody();}
+    for(const g of flying()){
       const u=g.userData;if(!u.v)continue;
       if(!u.sleep&&g.position.y<FLOOR+2.6)keepOnDrawnFloor(g,u.v);
       if(u.rest&&!u.flat){
@@ -1490,18 +1570,20 @@ function rearm(){
   ensureAudio();
   $('rearm').hidden=true;
   container.updateMatrixWorld(true);
-  rearmAnim={t0:performance.now(),items:cubies.map(g=>{
+  rearmAnim={t0:performance.now(),items:cubies.filter(g=>g.parent!==coreBody).map(g=>{
     const fr=CUBE.frameOf(g.userData.id);
     const tp=new M3.Vector3(fr.p[0]*OFF,fr.p[1]*OFF,fr.p[2]*OFF).applyMatrix4(container.matrixWorld);
     const tq=container.quaternion.clone().multiply(orientFrom(fr.R));
     return {g,p0:g.position.clone(),q0:g.quaternion.clone(),tp,tq,delay:Math.random()*0.25};
   })};
+  // the core with its centers goes back to where the cube is, and the pieces close around it
+  if(coreBody)rearmAnim.items.push({g:coreBody,p0:coreBody.position.clone(),q0:coreBody.quaternion.clone(),tp:container.position.clone(),tq:container.quaternion.clone(),delay:0});
 }
 $('rearm').onclick=rearm;
 // Showcase: slow random turning so the white (and the π) shows up from time to time
 const tumble={vy:0.0003,vp:0,ty:0.0003,tp:0,next:0};
 function eggFrame(now,dt){
-  showcase=earned&&!exploded&&isSolved()&&!pd&&!busy&&!queue.length&&!G.viewAnim&&!G.inertia&&!helpOpen&&now-lastTouch>900;
+  showcase=earned&&!exploded&&!inside&&isSolved()&&!pd&&!busy&&!queue.length&&!G.viewAnim&&!G.inertia&&!helpOpen&&now-lastTouch>900;
   if(showcase&&!press){
     if(now>tumble.next){
       tumble.ty=(0.00016+Math.random()*0.00024)*(Math.random()<0.5?-1:1);
@@ -1555,6 +1637,8 @@ function eggFrame(now,dt){
       it.g.quaternion.copy(it.q0).slerp(it.tq,e);
     }
     if(all){
+      if(coreBody){for(const c of [...coreBody.children])container.attach(c);scene.remove(coreBody);coreBody=null;}
+      G.showCore(false);G.setCoreFrame(CUBE.frame());
       cubies.forEach(g=>{container.attach(g);syncGroup(g);Object.assign(g.userData,{v:null,w:null,flat:null,sleep:false,still:0,rest:false,slid:0});});
       rearmAnim=null;exploded=false;lastTouch=now;
       updateUI();
@@ -1582,8 +1666,9 @@ function loopBody(now){
   if(tip.textContent!==tipTxt){tip.textContent=tipTxt;tip.hidden=!tipTxt;}
   if(mode==='challenge')setClock(fmt(challengeTime()));
   // Up to 60 frames per second while something moves, 30 in slow animations and none if nothing changes
-  const moving=exploded&&!rearmAnim&&cubies.some(g=>g.userData.v&&!g.userData.sleep);
-  const fast=busy||queue.length||G.viewAnim||G.inertia||pd||press||moving||sparks||rearmAnim||resetAnim||flashT||inflow;
+  const moving=exploded&&!rearmAnim&&flying().some(g=>g.userData.v&&!g.userData.sleep);
+  if(inside)insideFrame(dt);
+  const fast=busy||queue.length||G.viewAnim||G.inertia||pd||press||moving||sparks||rearmAnim||resetAnim||flashT||inflow||(inside&&inside.k!==inside.to);
   const slow=G.swayAmp>0||showcase||piMats.some(m=>m.opacity>0.002);
   if(G.isDirty()||now-lastDraw>=(fast?15:slow?32:Infinity)){lastDraw=now;G.render();}
 }

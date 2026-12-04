@@ -114,6 +114,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .timeVal span.sep{width:.36em}
 /* the text that pops up (a button's name, a short notice): as wide as its text, centered, never wider than the screen */
 .gloss{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;text-align:center;z-index:25;padding:10px 12px;border-radius:12px;border:1.5px solid var(--cyan);background:var(--panel);box-shadow:0 0 16px rgba(0,229,255,.45);font-size:13px;line-height:1.4}
+/* Inside the cube: a short note and its button where the toolbar is (the toolbar and the tip step aside meanwhile) */
+.inside-card{position:absolute;left:10px;right:10px;bottom:8px;z-index:4;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(13,2,33,.82);border:1px solid rgba(0,229,255,.45)}
+.inside-card p{margin:0;flex:1;font-size:12px;line-height:1.4;color:#e9e3ff}
+.inside-card button{min-height:40px;padding:0 14px;flex:0 0 auto}
+#stage.inside .stbar,#stage.inside .tip{visibility:hidden}
+.hinside{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:6px!important}
+.hinside button{min-height:42px;padding:0 18px}
 .rearm{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:4;padding:0 26px;min-height:48px;font-size:12px}
 .htabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 16px 0;padding:3px;border:1px solid rgba(139,92,246,.55);border-radius:12px;background:rgba(26,11,61,.7)}
 .htabs button{min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--soft);font-size:13px}
@@ -185,8 +192,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .practice-hint:disabled{opacity:.45}
 .hlang{display:flex;align-items:center;gap:10px;margin:12px 16px 0;font-size:13px;color:var(--soft)}
 /* Help, at the bottom: the look of the cube, one picture each (the name is only for screen readers) */
-.hskins{display:flex;justify-content:center;gap:14px;margin:22px 16px 0}
-.hskins button{width:76px;height:76px;padding:6px;border-radius:14px;border:1px solid rgba(139,92,246,.45);background:rgba(26,11,61,.6);cursor:pointer}
+.hskins{display:flex;justify-content:center;gap:12px;margin:22px 16px 0}
+.hskins button{flex:0 1 76px;min-width:0;aspect-ratio:1;padding:6px;border-radius:14px;border:1px solid rgba(139,92,246,.45);background:rgba(26,11,61,.6);cursor:pointer}
 .hskins button svg{display:block;width:100%;height:100%}
 .hskins button.on{border-color:#00e5ff;box-shadow:0 0 0 1px #00e5ff,0 0 14px rgba(0,229,255,.45)}
 .hlang option{background:#1a0b3d;color:#f3efff}
