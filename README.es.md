@@ -12,7 +12,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![versión](https://img.shields.io/badge/versión-0.57-ff2e97)
+![versión](https://img.shields.io/badge/versión-0.58-ff2e97)
 ![funciona sin conexión](https://img.shields.io/badge/sin_conexión-PWA-00e5ff)
 ![sin dependencias](https://img.shields.io/badge/dependencias-0-8b5cf6)
 ![idiomas](https://img.shields.io/badge/idiomas-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -78,7 +78,7 @@ Botón junto al título para cambiar entre 3×3 y 2×2 en el Reto. Cada tamaño 
 ### Y además
 - **Aspecto:** al final de **Ayuda**, tres imágenes eligen el aspecto del cubo: el clásico con stickers; sin stickers, hecho para parecerse a uno real (plástico de color mate, luz blanca, sombra en las ranuras entre piezas y la forma real de sus piezas); o una esfera, el mismo rompecabezas recortado en forma de bola (las esquinas muestran tres colores y las aristas dos, como en las esferas reales). Todo funciona igual con los tres, y la elección se guarda.
 - **Gesto de volver:** en el celular, deslizar desde un costado de la pantalla ya no cierra la app sin querer: cierra lo que esté abierto (Ayuda, el menú de giros, la lista de lecciones) o, sobre el cubo, avisa que hay que volver a deslizar para salir.
-- **Otra ruta:** en un paso guiado, si te sales del plan, la app mira el cubo después de cada giro tuyo. Si vas camino de una de las rutas del paso (la receta también desde el otro lado, entera o solo algunos de sus grupos), te sigue por ella; con tres giros o menos por delante, también vale cualquier giro tras el cual el paso todavía se puede hacer en no más giros que los del plan, y la app te da el resto. Un giro de dos capas cuenta como el giro de cara al que equivale, y D' donde decía D sigue con D2. Solo hay que deshacer un giro que no deja ningún camino tan corto como el del plan.
+- **Otra ruta:** en un paso guiado, si te sales del plan, la app mira el cubo después de cada giro tuyo. Si vas camino de una de las rutas del paso (la receta también desde el otro lado, entera o solo algunos de sus grupos), te sigue por ella; con tres giros o menos por delante, también vale cualquier giro que acerque el paso a su fin (si todavía cabe en los giros del plan), y la app te da el resto. Un giro de dos capas cuenta como el giro de cara al que equivale, y D' donde decía D sigue con D2. Cualquier otro giro a mitad de un paso hay que deshacerlo, aunque no desarme nada.
 - **CFOP (principiante), en pausa:** sus seis lecciones (cruz y F2L buscando el camino más corto, la última capa en dos pasos) y sus ejercicios están en el código y en las pruebas, pero la app no los ofrece por ahora: en los pasos sin receta el profe solo acepta su propia ruta. Con `?lab` al final de la dirección vuelve a aparecer el selector de método, para probarlo.
 - Gira las caras arrastrando con el dedo (una fila o columna del medio gira esa capa del medio), o usa el menú **GIROS** con la notación, en tres grupos: caras (R, U', F2…), dos capas (r, u…) y capas del medio y cubo entero (M, E, S, x, y, z; los giros del cubo entero giran la vista).
 - Arrastra fuera del cubo para girarlo entero. Con dos dedos, moverlos gira el cubo y rotarlos lo gira en la pantalla, como una perilla, desde cualquier posición; el recuadro de la esquina muestra el lado que no ves.
