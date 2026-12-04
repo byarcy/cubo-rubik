@@ -12,7 +12,7 @@ Race the clock in Challenge mode and learn the layer-by-layer method, stage by s
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![version](https://img.shields.io/badge/version-0.59-ff2e97)
+![version](https://img.shields.io/badge/version-0.60-ff2e97)
 ![works offline](https://img.shields.io/badge/offline-PWA-00e5ff)
 ![no dependencies](https://img.shields.io/badge/dependencies-0-8b5cf6)
 ![languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -28,7 +28,7 @@ Race the clock in Challenge mode and learn the layer-by-layer method, stage by s
 
 > **Since version 0.30 the app is rewritten from scratch**, and since 0.34 the whole project (code, comments, file
 > names and documentation) is in English, with the texts of the interface in plain translation files (`locales/`). Practice mode
-> has all seven lessons of the layer-by-layer method, a full solve with hints and two drills; CFOP for beginners is hidden while its guided steps are reworked (see [TODO.md](TODO.md) for what comes next). The previous version
+> has all seven lessons of the layer-by-layer method, a full solve with hints and two drills, and the same for CFOP for beginners: its six lessons, a full solve and its drills (see [TODO.md](TODO.md) for what comes next). The previous version
 > is kept in the `v0.21` tag.
 
 ---
@@ -69,6 +69,9 @@ To learn the **layer-by-layer method**, the beginner one, split into 7 stages.
 | 6 | Yellow corners in place | ✅ Ready |
 | 7 | Yellow corners oriented | ✅ Ready |
 
+### 🏁 CFOP for beginners
+The method most speedcubers use, chosen at the top of the lesson list (**Layer by layer · CFOP (beginner)**) and shown with yellow on top, as the guides hold it. Six lessons: **1 · Cross**, the white cross at the bottom all at once, in as few turns as you can; **2 · F2L**, the first two layers, one corner-and-edge pair at a time; and the last layer in four looks, with 15 algorithms: **3 · OLL cross**, **4 · OLL face**, **5 · PLL corners** and **6 · PLL edges**. The cross and F2L have no recipe: the app searches for the way (in F2L, the turns a person would make: the yellow layer and the faces of the slot) and follows any turn of yours that brings the cross or the pair closer. CFOP has its own full solve with hints, Repeat and Recognize, and its sheet in Help · Algorithms.
+
 ### 🌍 Languages
 English and Spanish for now. The app picks the language of your browser (English if it doesn't have yours) and you can change it in **Help**. Adding a language is just adding a translation file: see [Adding a language](#adding-a-language).
 
@@ -79,7 +82,6 @@ A button next to the title switches between 3×3 and 2×2 in Challenge. Each siz
 - **Looks:** at the bottom of **Help**, three pictures choose the look of the cube: the classic cube with stickers; stickerless, made to look like a real one (matte colored plastic, a white light, shade in the gaps between pieces and the real shape of its pieces); or a sphere, the same puzzle cut out of a ball (corners show three colors and edges two, as on a real puzzle ball). Everything works the same with all three, and the choice is saved.
 - **Back swipe:** on phones, a swipe from the side of the screen no longer closes the app by accident: it closes whatever is open (Help, the turns menu, the lesson list) or, over the cube, says to swipe again to leave.
 - **Another way:** in a guided step, if you leave the plan, the app looks at the cube after each of your turns. If you are on the way of one of the step's routes (the recipe from the other side too, whole or only some of its groups), it follows you along it; with three turns or fewer left, any turn that brings the step closer to done is fine too (if it still fits in the plan's turns), and the app gives you the rest; in the CFOP cross and F2L, which have no recipe, that holds at any point of the step. A turn of two layers counts as the face turn it equals, and D' where it says D goes on with D2. Any other turn in the middle of a step has to be undone, even if it takes nothing apart.
-- **CFOP (beginner), on hold:** its six lessons (cross and F2L by searching for the shortest way, the last layer in two looks) and its drills are in the code and in the tests, but the app does not offer them yet: their steps with no recipe were just reworked (since v0.59 any turn that brings the cross or the pair closer is followed, and F2L stays with its pair and gives the turns a person would make), and the method opens again once that is checked. Adding `?lab` to the address shows the method selector again, to try it.
 - Turn the faces by dragging with your finger (a middle row or column turns that middle layer), or use the **TURNS** menu with the notation, in three groups: faces (R, U', F2…), two layers (r, u…) and the middle layers and whole cube (M, E, S, x, y, z; the whole-cube turns turn the view).
 - Drag outside the cube to rotate it as a whole. With two fingers, moving them rotates the cube and twisting them turns it on the screen, like a knob, from any position; the box in the corner shows the side you can't see.
 - **Help:** how to use the app, the notation with a drawing of each turn as the guides draw it (U moves the top row to the left, R the right column up…, and also M, r, x…), and an **Algorithms** sheet: every algorithm of the chosen method, stage by stage, written the way the guide holds the cube, with its groups, when to use it and from which side and, for the last layer, a *before → after* seen from above.

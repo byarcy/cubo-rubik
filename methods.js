@@ -56,13 +56,11 @@ const layers={
 // ================= CFOP for beginners =================
 // Cross, the first two layers (F2L), and the last layer in two looks: OLL in two steps (the yellow cross, then the yellow
 // face) and PLL in two steps (the corners, then the edges). Held as the guides hold it: the cross at the bottom, yellow
-// on top. The cross and F2L have no recipe: the coach finds the shortest way (search.js).
+// on top. The cross and F2L have no recipe: the coach finds the way (search.js) and follows any turn of yours that
+// brings it closer.
 const yellowUp=id=>CUBE.byId[id].some(k=>k.hn[1]===-1&&facesHome(k));
 const cfop={
   id:'cfop',
-  // draft: not offered in the app yet (see OPEN). Its coach still accepts only its own route in the steps with no
-  // recipe (cross, F2L), so an equally good turn of yours is taken as a mistake. Its lessons stay in the tests.
-  draft:true,
   // its algorithms (ALGORITHMS.cfop) are written as the guides write them, with yellow on top
   guide:true,
   stages:[

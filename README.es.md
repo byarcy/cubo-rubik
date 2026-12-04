@@ -12,7 +12,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![versión](https://img.shields.io/badge/versión-0.59-ff2e97)
+![versión](https://img.shields.io/badge/versión-0.60-ff2e97)
 ![funciona sin conexión](https://img.shields.io/badge/sin_conexión-PWA-00e5ff)
 ![sin dependencias](https://img.shields.io/badge/dependencias-0-8b5cf6)
 ![idiomas](https://img.shields.io/badge/idiomas-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -28,7 +28,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 
 > **Desde la versión 0.30 la app está reescrita desde cero**, y desde la 0.34 todo el proyecto (código, comentarios,
 > nombres de archivos y documentación) está en inglés, con los textos de la interfaz en archivos de traducción planos (`locales/`).
-> El modo Práctica trae las siete lecciones del método por capas, un armado completo con pistas y dos ejercicios más; CFOP para principiantes está oculto mientras se rehacen sus pasos guiados (ver
+> El modo Práctica trae las siete lecciones del método por capas, un armado completo con pistas y dos ejercicios más, y lo mismo para CFOP para principiantes: sus seis lecciones, un armado completo y sus ejercicios (ver
 > [TODO.md](TODO.md), en inglés, para lo que sigue). La versión anterior quedó guardada en la etiqueta `v0.21`.
 
 ---
@@ -69,6 +69,9 @@ Para aprender el **método por capas**, el de principiantes, dividido en 7 etapa
 | 6 | Esquinas amarillas en su sitio | ✅ Lista |
 | 7 | Esquinas amarillas giradas | ✅ Lista |
 
+### 🏁 CFOP para principiantes
+El método que usa la mayoría de los speedcubers, que se elige arriba de la lista de lecciones (**Por capas · CFOP (principiante)**) y se muestra con el amarillo arriba, como lo sostienen las guías. Seis lecciones: **1 · Cruz**, la cruz blanca abajo de una vez, en la menor cantidad de giros que puedas; **2 · F2L**, las dos primeras capas, un par de esquina y arista a la vez; y la última capa en cuatro pasos, con 15 algoritmos: **3 · OLL cruz**, **4 · OLL cara**, **5 · PLL esquinas** y **6 · PLL aristas**. La cruz y el F2L no tienen receta: la app busca el camino (en el F2L, los giros que haría una persona: la capa amarilla y las caras del hueco) y sigue cualquier giro tuyo que acerque la cruz o el par. CFOP tiene su propio armado completo con pistas, Repetir y Reconocer, y su hoja en Ayuda · Algoritmos.
+
 ### 🌍 Idiomas
 Por ahora, inglés y español. La app toma el idioma de tu navegador (inglés si no tiene el tuyo) y lo puedes cambiar en **Ayuda**. Agregar un idioma es agregar un archivo de traducción: ver [Agregar un idioma](#agregar-un-idioma).
 
@@ -79,7 +82,6 @@ Botón junto al título para cambiar entre 3×3 y 2×2 en el Reto. Cada tamaño 
 - **Aspecto:** al final de **Ayuda**, tres imágenes eligen el aspecto del cubo: el clásico con stickers; sin stickers, hecho para parecerse a uno real (plástico de color mate, luz blanca, sombra en las ranuras entre piezas y la forma real de sus piezas); o una esfera, el mismo rompecabezas recortado en forma de bola (las esquinas muestran tres colores y las aristas dos, como en las esferas reales). Todo funciona igual con los tres, y la elección se guarda.
 - **Gesto de volver:** en el celular, deslizar desde un costado de la pantalla ya no cierra la app sin querer: cierra lo que esté abierto (Ayuda, el menú de giros, la lista de lecciones) o, sobre el cubo, avisa que hay que volver a deslizar para salir.
 - **Otra ruta:** en un paso guiado, si te sales del plan, la app mira el cubo después de cada giro tuyo. Si vas camino de una de las rutas del paso (la receta también desde el otro lado, entera o solo algunos de sus grupos), te sigue por ella; con tres giros o menos por delante, también vale cualquier giro que acerque el paso a su fin (si todavía cabe en los giros del plan), y la app te da el resto; en la cruz y el F2L de CFOP, que no tienen receta, eso vale en cualquier momento del paso. Un giro de dos capas cuenta como el giro de cara al que equivale, y D' donde decía D sigue con D2. Cualquier otro giro a mitad de un paso hay que deshacerlo, aunque no desarme nada.
-- **CFOP (principiante), en pausa:** sus seis lecciones (cruz y F2L buscando el camino más corto, la última capa en dos pasos) y sus ejercicios están en el código y en las pruebas, pero la app todavía no los ofrece: sus pasos sin receta se acaban de rehacer (desde la v0.59 se sigue cualquier giro que acerque la cruz o el par, y el F2L se queda con su par y da los giros que haría una persona), y el método vuelve a abrirse cuando eso se compruebe. Con `?lab` al final de la dirección vuelve a aparecer el selector de método, para probarlo.
 - Gira las caras arrastrando con el dedo (una fila o columna del medio gira esa capa del medio), o usa el menú **GIROS** con la notación, en tres grupos: caras (R, U', F2…), dos capas (r, u…) y capas del medio y cubo entero (M, E, S, x, y, z; los giros del cubo entero giran la vista).
 - Arrastra fuera del cubo para girarlo entero. Con dos dedos, moverlos gira el cubo y rotarlos lo gira en la pantalla, como una perilla, desde cualquier posición; el recuadro de la esquina muestra el lado que no ves.
 - **Ayuda:** cómo se usa la app, la notación con un dibujo de cada giro como en las guías (U mueve la fila de arriba a la izquierda, R la columna derecha hacia arriba…, y también M, r, x…) y una hoja de **Algoritmos**: todos los algoritmos del método elegido, etapa por etapa, escritos como la guía sostiene el cubo, con sus grupos, cuándo usarlos y desde qué lado y, en la última capa, un *antes → después* visto desde arriba.
