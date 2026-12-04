@@ -12,7 +12,7 @@ Race the clock in Challenge mode and learn the layer-by-layer method, stage by s
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![version](https://img.shields.io/badge/version-0.58-ff2e97)
+![version](https://img.shields.io/badge/version-0.59-ff2e97)
 ![works offline](https://img.shields.io/badge/offline-PWA-00e5ff)
 ![no dependencies](https://img.shields.io/badge/dependencies-0-8b5cf6)
 ![languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -78,8 +78,8 @@ A button next to the title switches between 3×3 and 2×2 in Challenge. Each siz
 ### And also
 - **Looks:** at the bottom of **Help**, three pictures choose the look of the cube: the classic cube with stickers; stickerless, made to look like a real one (matte colored plastic, a white light, shade in the gaps between pieces and the real shape of its pieces); or a sphere, the same puzzle cut out of a ball (corners show three colors and edges two, as on a real puzzle ball). Everything works the same with all three, and the choice is saved.
 - **Back swipe:** on phones, a swipe from the side of the screen no longer closes the app by accident: it closes whatever is open (Help, the turns menu, the lesson list) or, over the cube, says to swipe again to leave.
-- **Another way:** in a guided step, if you leave the plan, the app looks at the cube after each of your turns. If you are on the way of one of the step's routes (the recipe from the other side too, whole or only some of its groups), it follows you along it; with three turns or fewer left, any turn that brings the step closer to done is fine too (if it still fits in the plan's turns), and the app gives you the rest. A turn of two layers counts as the face turn it equals, and D' where it says D goes on with D2. Any other turn in the middle of a step has to be undone, even if it takes nothing apart.
-- **CFOP (beginner), on hold:** its six lessons (cross and F2L by searching for the shortest way, the last layer in two looks) and its drills are in the code and in the tests, but the app does not offer them for now: in the steps with no recipe the coach only accepts its own route. Adding `?lab` to the address shows the method selector again, to try it.
+- **Another way:** in a guided step, if you leave the plan, the app looks at the cube after each of your turns. If you are on the way of one of the step's routes (the recipe from the other side too, whole or only some of its groups), it follows you along it; with three turns or fewer left, any turn that brings the step closer to done is fine too (if it still fits in the plan's turns), and the app gives you the rest; in the CFOP cross and F2L, which have no recipe, that holds at any point of the step. A turn of two layers counts as the face turn it equals, and D' where it says D goes on with D2. Any other turn in the middle of a step has to be undone, even if it takes nothing apart.
+- **CFOP (beginner), on hold:** its six lessons (cross and F2L by searching for the shortest way, the last layer in two looks) and its drills are in the code and in the tests, but the app does not offer them yet: their steps with no recipe were just reworked (since v0.59 any turn that brings the cross or the pair closer is followed, and F2L stays with its pair and gives the turns a person would make), and the method opens again once that is checked. Adding `?lab` to the address shows the method selector again, to try it.
 - Turn the faces by dragging with your finger (a middle row or column turns that middle layer), or use the **TURNS** menu with the notation, in three groups: faces (R, U', F2…), two layers (r, u…) and the middle layers and whole cube (M, E, S, x, y, z; the whole-cube turns turn the view).
 - Drag outside the cube to rotate it as a whole. With two fingers, moving them rotates the cube and twisting them turns it on the screen, like a knob, from any position; the box in the corner shows the side you can't see.
 - **Help:** how to use the app, the notation with a drawing of each turn as the guides draw it (U moves the top row to the left, R the right column up…, and also M, r, x…), and an **Algorithms** sheet: every algorithm of the chosen method, stage by stage, written the way the guide holds the cube, with its groups, when to use it and from which side and, for the last layer, a *before → after* seen from above.
@@ -118,7 +118,7 @@ It works in the browser and it can also be **installed as an app**. Once install
 | `cube_logic.js` | Cube state (one rotation per piece), every turn (faces, middle layers, two layers, whole cube), notation, the validity check of a cube and the stage detector |
 | `algorithms.js` | Sequences of each method, in standard notation |
 | `methods.js` | The solving methods as data: their stages, lessons, Algorithms sheet and goal pictures (layer by layer, CFOP) |
-| `search.js` | Finds the shortest ways for the steps with no recipe (the CFOP cross and F2L pairs), with tables of distances |
+| `search.js` | Finds the ways for the steps with no recipe (the CFOP cross and F2L pairs: the shortest, or the one a person would make) and how far their goal is, with tables of distances |
 | `coach.js` | The "teacher" of Practice: recognizes the case, offers equivalent routes and prepares exercises |
 | `diagrams.js` | Small flat drawings, as SVG: each turn (Help) and the top layer seen from above (the algorithms' before → after and the goal of each lesson) |
 | `game_controller.js` | Input (finger, buttons), Challenge, Practice, saving and main loop |

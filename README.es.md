@@ -12,7 +12,7 @@ Mide tu tiempo en el modo Reto y aprende el método por capas, etapa por etapa, 
 
 `https://byarcy.github.io/cubo-rubik/`
 
-![versión](https://img.shields.io/badge/versión-0.58-ff2e97)
+![versión](https://img.shields.io/badge/versión-0.59-ff2e97)
 ![funciona sin conexión](https://img.shields.io/badge/sin_conexión-PWA-00e5ff)
 ![sin dependencias](https://img.shields.io/badge/dependencias-0-8b5cf6)
 ![idiomas](https://img.shields.io/badge/idiomas-English%20%C2%B7%20Espa%C3%B1ol-ffd500)
@@ -78,8 +78,8 @@ Botón junto al título para cambiar entre 3×3 y 2×2 en el Reto. Cada tamaño 
 ### Y además
 - **Aspecto:** al final de **Ayuda**, tres imágenes eligen el aspecto del cubo: el clásico con stickers; sin stickers, hecho para parecerse a uno real (plástico de color mate, luz blanca, sombra en las ranuras entre piezas y la forma real de sus piezas); o una esfera, el mismo rompecabezas recortado en forma de bola (las esquinas muestran tres colores y las aristas dos, como en las esferas reales). Todo funciona igual con los tres, y la elección se guarda.
 - **Gesto de volver:** en el celular, deslizar desde un costado de la pantalla ya no cierra la app sin querer: cierra lo que esté abierto (Ayuda, el menú de giros, la lista de lecciones) o, sobre el cubo, avisa que hay que volver a deslizar para salir.
-- **Otra ruta:** en un paso guiado, si te sales del plan, la app mira el cubo después de cada giro tuyo. Si vas camino de una de las rutas del paso (la receta también desde el otro lado, entera o solo algunos de sus grupos), te sigue por ella; con tres giros o menos por delante, también vale cualquier giro que acerque el paso a su fin (si todavía cabe en los giros del plan), y la app te da el resto. Un giro de dos capas cuenta como el giro de cara al que equivale, y D' donde decía D sigue con D2. Cualquier otro giro a mitad de un paso hay que deshacerlo, aunque no desarme nada.
-- **CFOP (principiante), en pausa:** sus seis lecciones (cruz y F2L buscando el camino más corto, la última capa en dos pasos) y sus ejercicios están en el código y en las pruebas, pero la app no los ofrece por ahora: en los pasos sin receta el profe solo acepta su propia ruta. Con `?lab` al final de la dirección vuelve a aparecer el selector de método, para probarlo.
+- **Otra ruta:** en un paso guiado, si te sales del plan, la app mira el cubo después de cada giro tuyo. Si vas camino de una de las rutas del paso (la receta también desde el otro lado, entera o solo algunos de sus grupos), te sigue por ella; con tres giros o menos por delante, también vale cualquier giro que acerque el paso a su fin (si todavía cabe en los giros del plan), y la app te da el resto; en la cruz y el F2L de CFOP, que no tienen receta, eso vale en cualquier momento del paso. Un giro de dos capas cuenta como el giro de cara al que equivale, y D' donde decía D sigue con D2. Cualquier otro giro a mitad de un paso hay que deshacerlo, aunque no desarme nada.
+- **CFOP (principiante), en pausa:** sus seis lecciones (cruz y F2L buscando el camino más corto, la última capa en dos pasos) y sus ejercicios están en el código y en las pruebas, pero la app todavía no los ofrece: sus pasos sin receta se acaban de rehacer (desde la v0.59 se sigue cualquier giro que acerque la cruz o el par, y el F2L se queda con su par y da los giros que haría una persona), y el método vuelve a abrirse cuando eso se compruebe. Con `?lab` al final de la dirección vuelve a aparecer el selector de método, para probarlo.
 - Gira las caras arrastrando con el dedo (una fila o columna del medio gira esa capa del medio), o usa el menú **GIROS** con la notación, en tres grupos: caras (R, U', F2…), dos capas (r, u…) y capas del medio y cubo entero (M, E, S, x, y, z; los giros del cubo entero giran la vista).
 - Arrastra fuera del cubo para girarlo entero. Con dos dedos, moverlos gira el cubo y rotarlos lo gira en la pantalla, como una perilla, desde cualquier posición; el recuadro de la esquina muestra el lado que no ves.
 - **Ayuda:** cómo se usa la app, la notación con un dibujo de cada giro como en las guías (U mueve la fila de arriba a la izquierda, R la columna derecha hacia arriba…, y también M, r, x…) y una hoja de **Algoritmos**: todos los algoritmos del método elegido, etapa por etapa, escritos como la guía sostiene el cubo, con sus grupos, cuándo usarlos y desde qué lado y, en la última capa, un *antes → después* visto desde arriba.
@@ -118,7 +118,7 @@ Funciona en el navegador y también se puede **instalar como app**. Una vez inst
 | `cube_logic.js` | Estado del cubo (una rotación por pieza), todos los giros (caras, capas del medio, dos capas, cubo entero), notación, la comprobación de que un cubo sea posible y el detector de etapas |
 | `algorithms.js` | Secuencias de cada método, en notación estándar |
 | `methods.js` | Los métodos de armado como datos: sus etapas, lecciones, hoja de Algoritmos e imágenes de las metas (por capas, CFOP) |
-| `search.js` | Busca los caminos más cortos para los pasos sin receta (la cruz y los pares de F2L de CFOP), con tablas de distancias |
+| `search.js` | Busca los caminos para los pasos sin receta (la cruz y los pares de F2L de CFOP: el más corto, o el que haría una persona) y a cuánto está su meta, con tablas de distancias |
 | `coach.js` | El «profe» de la Práctica: reconoce el caso, ofrece rutas equivalentes y prepara los ejercicios |
 | `diagrams.js` | Dibujos planos pequeños, en SVG: cada giro (Ayuda) y la capa de arriba vista desde arriba (el antes → después de los algoritmos y la meta de cada lección) |
 | `game_controller.js` | Entrada (dedo, botones), Reto, Práctica, guardado y bucle principal |

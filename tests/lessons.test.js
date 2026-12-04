@@ -112,9 +112,10 @@ function quizLesson(name,L){
 //   · the same turn made another way (three quarter turns the other way, two opposite faces in the other order, the two
 //     layers that equal it) or by another amount (a half turn instead of a quarter, or the other way): the referee gives
 //     a way on, and following it ends the step;
-//   · a few turns before the end of a step that places a piece or takes one down (found by trying every turn):
-//       - every face turn that brings the goal closer gets a way on with no more turns than the plan's, and following
-//         it ends the step;
+//   · a few turns before the end of a step that places a piece or takes one down, makes the CFOP cross or puts an F2L
+//     pair in (found by trying every turn; in F2L, every turn but the white face's):
+//       - every face turn that brings the goal closer gets a way on that ends the step, with no more turns than the
+//         plan's (in F2L the way a person would take may have a turn or two more);
 //       - a face turn that doesn't is never "another way" of yours (the recipes put back what their first turn moved
 //         even when nothing there is in place, so a turn that does nothing could still fit in the plan's turns);
 //   · after leaving the plan with a few turns of any kind, if the last one puts the piece in its place (or takes it
@@ -124,23 +125,29 @@ const FACE_TURNS=['U','D','R','L','F','B'].flatMap(f=>[1,-1,2].map(n=>({f,n})));
 const isInverse=(a,b)=>a.f===b.f&&(b.n===2?a.n===2:a.n===-b.n);
 // The goal of a step, by its case (written here again, as the guides say it): a piece goes in → that piece in its place;
 // a piece goes down → that piece in the yellow layer (the layer of the yellow center); both without losing anything
-// that was in place. null for the other cases.
+// that was in place. CFOP: the cross → its four edges in place; an F2L pair → the cross, the pair (the corner and its
+// edge, the one lit) and the pairs that were in. null for the other cases.
 const PUT_IN=/^(crossUp|crossFlipped|cornerRight|cornerFront|cornerOut|secondRight|secondLeft)$/,TAKE_DOWN=/^(crossTake|crossMiddle|take|secondTake)$/;
 function goalOf(e,held){
   const keep=()=>held.every(CUBE.pieceSolved);
   const down=id=>{const y=CUBE.byId['0,-1,0'][0].p,p=CUBE.byId[id][0].p;return p[0]*y[0]+p[1]*y[1]+p[2]*y[2]===1;};
+  const cross=()=>COACH.CROSS_EDGES.every(CUBE.pieceSolved);
+  if(e.kind==='crossPlan')return cross;
   if(!e.id)return null;
+  if(e.kind==='f2lPair')return ()=>cross()&&keep()&&CUBE.pieceSolved(e.id)&&CUBE.pieceSolved(e.focus[0]);
   if(PUT_IN.test(e.kind))return ()=>keep()&&CUBE.pieceSolved(e.id);
   if(TAKE_DOWN.test(e.kind))return ()=>keep()&&down(e.id);
   return null;
 }
-// Can goal be reached in d face turns or fewer, without starting with face «last»?
-function reach(goal,d,last){
+// Can goal be reached in d face turns or fewer (of «turns»), without starting with face «last»?
+function reach(goal,d,last,turns=FACE_TURNS){
   if(goal())return true;
   if(!d)return false;
-  for(const t of FACE_TURNS){if(t.f===last)continue;if(CUBE.withSnapshot(()=>{COACH.apply([t]);return reach(goal,d-1,t.f);}))return true;}
+  for(const t of turns){if(t.f===last)continue;if(CUBE.withSnapshot(()=>{COACH.apply([t]);return reach(goal,d-1,t.f,turns);}))return true;}
   return false;
 }
+// The face where the white center is now (the cube may have been turned whole)
+const whiteFace=()=>CUBE.FACE_OF[CUBE.key(CUBE.byId['0,1,0'][0].p)];
 // Follows the way the referee gave (r) after «used» turns: true if the referee then says the step is done
 function follow(mk,r,used){
   if(!r)return false;
@@ -188,23 +195,24 @@ function otherWay(name,L,e,current,stats){
   if(goal){
     const near=P.map((m,i)=>i).filter(i=>P.length-i<=(Math.random()<0.1?4:3));
     if(near.length){
-      const i=near[rand(near.length)],left=P.length-i-1;
+      const i=near[rand(near.length)],left=P.length-i-1,f2l=e.kind==='f2lPair';
       back();COACH.apply(P.slice(0,i));
+      const turns=f2l?FACE_TURNS.filter(t=>t.f!==whiteFace()):FACE_TURNS;
       // how far the goal is from here (the plan's turns at most)
-      let d0=0;while(d0<P.length-i&&!reach(goal,d0,null))d0++;
-      for(const t of FACE_TURNS){
+      let d0=0;while(d0<P.length-i&&!reach(goal,d0,null,turns))d0++;
+      for(const t of turns){
         // (the plan's turn, a half turn made as two quarters and a step back are followed by their letters)
         if(t.f===P[i].f&&(t.n===P[i].n||P[i].n===2)||i>0&&isInverse(t,P[i-1]))continue;
         const bad=CUBE.withSnapshot(()=>{
           COACH.apply([t]);
           const r=COACH.judge(mk,i+1,t);
-          if(!(d0>0&&reach(goal,d0-1,t.f))){
+          if(!(d0>0&&reach(goal,d0-1,t.f,turns))){
             stats.notCloser++;
             return r&&(r.how==='own'||r.done)?'it does not bring the goal closer and it is taken as another way':null;
           }
           stats.good++;
           if(!r)return 'it brings the goal closer and it asks to undo';
-          if(!r.done&&r.plan.length-r.i>left)return 'its way on has '+(r.plan.length-r.i)+' turns and '+left+' are enough';
+          if(!r.done&&!f2l&&r.plan.length-r.i>left)return 'its way on has '+(r.plan.length-r.i)+' turns and '+left+' are enough';
           return follow(mk,r,i+1)?null:'its way on does not end the step';
         });
         if(bad){say('after '+i+' turns, '+txt([t])+': '+bad);break;}

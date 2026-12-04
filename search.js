@@ -50,18 +50,22 @@ function piece(id){
 function stateOf(id){const pc=piece(id),fr=CUBE.frameOf(id);return pc.index[stateKey(fr.p,fr.R)];}
 
 // ---- Distance tables: for a group of pieces, how many turns (with these turns) bring all of them home ----
-// The group is encoded as one number (each piece in base «its number of states»). Built by a breadth-first walk.
+// The group is encoded as one number (each piece in base «its number of states»: stride[i] is what one state of piece i
+// is worth). Built by a breadth-first walk.
 function distTable(ids,turns){
-  const P=ids.map(piece),size=P.reduce((a,p)=>a*p.n,1),dist=new Int8Array(size).fill(-1);
-  const encode=st=>st.reduce((a,v,i)=>a*P[i].n+v,0);
-  const decode=x=>{const st=new Array(P.length);for(let i=P.length-1;i>=0;i--){st[i]=x%P[i].n;x=Math.floor(x/P[i].n);}return st;};
+  const P=ids.map(piece),L=P.length,size=P.reduce((a,p)=>a*p.n,1),dist=new Int8Array(size).fill(-1);
+  const stride=new Array(L);
+  for(let i=L-1,w=1;i>=0;i--){stride[i]=w;w*=P[i].n;}
+  const encode=st=>{let x=0;for(let i=0;i<L;i++)x+=st[i]*stride[i];return x;};
+  const st=new Array(L);
   let frontier=[0];dist[0]=0;
   for(let d=0;frontier.length;d++){
     const nextF=[];
     for(const x of frontier){
-      const st=decode(x);
+      for(let i=0,r=x;i<L;i++){st[i]=Math.floor(r/stride[i]);r%=stride[i];}
       for(const m of turns){
-        const y=encode(st.map((v,i)=>P[i].next[v*NT+m]));
+        let y=0;
+        for(let i=0;i<L;i++)y+=P[i].next[st[i]*NT+m]*stride[i];
         if(dist[y]<0){dist[y]=d+1;nextF.push(y);}
       }
     }
@@ -76,9 +80,32 @@ const tables={};
 const table=(name,ids,turns)=>tables[name]||(tables[name]=distTable(ids,turns));
 const CROSS=['0,1,1','-1,1,0','0,1,-1','1,1,0'];
 const crossTable=()=>table('cross',CROSS,ALL_TURNS);
+// the same, without turning the cross face (as in F2L): a cross only turned a bit (its face moved) is far from home
+const crossTableF2L=()=>table('crossF2L',CROSS,F2L_TURNS);
 // The four F2L slots: a white corner and the middle edge under it
 const PAIRS=['1,1,1','-1,1,1','-1,1,-1','1,1,-1'].map(c=>{const p=c.split(',');return [c,p[0]+',0,'+p[2]];});
-const pairTable=k=>table('pair'+k,PAIRS[k],F2L_TURNS);
+// A pair as one number (corner state × its edge's number of states + edge state; 0 = in its slot), with a table of
+// where each turn takes it, and its distances with a given set of turns (only the pair: a few hundred states, so a set
+// of turns of its own costs nothing and makes a much closer guess than the table with every turn)
+const pairMv={};
+function pairMoves(k){
+  if(pairMv[k])return pairMv[k];
+  const [a,b]=PAIRS[k].map(piece),mv=new Int16Array(a.n*b.n*NT);
+  for(let x=0;x<a.n;x++)for(let y=0;y<b.n;y++)for(let m=0;m<NT;m++)mv[(x*b.n+y)*NT+m]=a.next[x*NT+m]*b.n+b.next[y*NT+m];
+  return pairMv[k]={mv,size:a.n*b.n,now:()=>stateOf(PAIRS[k][0])*b.n+stateOf(PAIRS[k][1])};
+}
+function pairDist(k,turns){
+  const name='pair'+k+':'+turns.join(',');
+  if(tables[name])return tables[name];
+  const {mv,size}=pairMoves(k),dist=new Int8Array(size).fill(-1);
+  let frontier=[0];dist[0]=0;
+  for(let d=0;frontier.length;d++){
+    const nextF=[];
+    for(const x of frontier)for(const m of turns){const y=mv[x*NT+m];if(dist[y]<0){dist[y]=d+1;nextF.push(y);}}
+    frontier=nextF;
+  }
+  return tables[name]=dist;
+}
 
 // Two turns in a row on the same face are one turn; opposite faces are tried in one order only
 const OPP={U:'D',D:'U',R:'L',L:'R',F:'B',B:'F'};
@@ -106,43 +133,74 @@ function crossRoutes(){
   }
   return routes;
 }
-const crossDistance=()=>{const T=crossTable();return T.dist[T.encode(CROSS.map(stateOf))];};
+// How many turns bring the cross home (f2l: without turning its face)
+const crossDistance=f2l=>{const T=f2l?crossTableF2L():crossTable();return T.dist[T.encode(CROSS.map(stateOf))];};
 
-// ---- F2L: the shortest way to put one more pair in, keeping the cross and the pairs already in ----
-// Iterative deepening over the cross, the pairs already in and the one being placed; a path is dropped as soon as the
-// tables say it can't end in the turns left. Returns {slot, route} for the pair with the shortest route, or null.
+// ---- F2L: the shortest way to put pair k in, keeping the cross and the pairs «keep» (slot numbers) ----
+// Iterative deepening over the cross, the pairs kept and the one being placed; a path is dropped as soon as the tables
+// say it can't end in the turns left. «turns»: the turns it may use (indexes of TURN_LIST; all but the cross face, or
+// fewer). Returns the route (a list of turns, [] if the pair is already in with everything kept), or null if there is
+// none in maxDepth turns or fewer (or none found in «work» positions looked at).
+function pairRoute(k,keep,maxDepth=14,turns=F2L_TURNS,work=Infinity){
+  const C=crossTableF2L(),ks=[k,...keep.filter(j=>j!==k)];
+  const mvs=ks.map(j=>pairMoves(j).mv),ds=ks.map(j=>pairDist(j,turns));
+  const crossSt=CROSS.map(stateOf),pairSt=ks.map(j=>pairMoves(j).now());
+  // (a pair that can't get home with these turns: no way)
+  const h=(cs,ps)=>{let v=C.dist[C.encode(cs)];for(let i=0;i<ps.length;i++){const d=ds[i][ps[i]];if(d<0)return 99;if(d>v)v=d;}return v;};
+  const path=[];
+  const dfs=(cs,ps,g,bound,last)=>{
+    if(--work<0)return false;
+    const hv=h(cs,ps);
+    if(hv===0)return true;
+    if(g+hv>bound)return false;
+    for(const m of turns){
+      const f=TURN_LIST[m].f;
+      if(!allowedAfter(last,f))continue;
+      const cs2=cs.map((v,i)=>C.P[i].next[v*NT+m]);
+      const ps2=ps.map((x,j)=>mvs[j][x*NT+m]);
+      path.push(m);
+      if(dfs(cs2,ps2,g+1,bound,f))return true;
+      path.pop();
+    }
+    return false;
+  };
+  for(let bound=h(crossSt,pairSt);bound<=maxDepth&&work>0;bound++)if(dfs(crossSt,pairSt,0,bound,null))return path.map(x=>({...TURN_LIST[x]}));
+  return null;
+}
+// ---- F2L · the way a person would put pair k in ----
+// The shortest way may turn any side (L2 F2 L2 F2). A person turns the free layer (yellow) and the two faces of the
+// slot, a quarter at a time, plus the faces of the slot where a piece of the pair is stuck (to take it out) and the
+// side of an edge of the cross that is out (to put it back). That way is used if it is at most two turns longer than
+// the shortest; if not, the same faces with half turns too; if not, the shortest. (Each of those two searches gives up
+// after WORK positions, so a way is always found at once: the shortest is the fallback.)
+const sideFaces=p=>[0,2].filter(a=>p[a]).map(a=>CUBE.FACE_OF[key(a?[0,0,p[2]]:[p[0],0,0])]);
+const WORK=40000;
+function f2lRoute(k,keep){
+  const S=pairRoute(k,keep);
+  if(!S||!S.length)return S;
+  const faces=new Set(sideFaces(PAIRS[k][0].split(',').map(Number)));
+  for(const id of PAIRS[k]){const p=CUBE.frameOf(id).p;if(p[1]!==-1&&p[0]&&p[2])sideFaces(p).forEach(f=>faces.add(f));}
+  for(const id of CROSS)if(stateOf(id))sideFaces(CUBE.frameOf(id).p).forEach(f=>faces.add(f));
+  for(const amounts of [[1,-1],[1,-1,2]]){
+    const turns=ALL_TURNS.filter(i=>TURN_LIST[i].f==='D'||faces.has(TURN_LIST[i].f)&&amounts.includes(TURN_LIST[i].n));
+    const r=pairRoute(k,keep,S.length+2,turns,WORK);
+    if(r)return r;
+  }
+  return S;
+}
+// The pairs in their slots now (slot numbers)
+const pairsIn=()=>PAIRS.map((pr,k)=>k).filter(k=>PAIRS[k].every(id=>stateOf(id)===0));
+// The pair that goes in with the fewest turns, keeping the cross and the pairs already in: {slot, route}, or null if
+// they are all in
 function f2lNext(maxDepth=14){
-  const C=crossTable(),done=[],todo=[];
-  PAIRS.forEach((pr,k)=>(pr.every(id=>stateOf(id)===0)?done:todo).push(k));
-  if(!todo.length)return null;
+  const done=pairsIn(),todo=PAIRS.map((pr,k)=>k).filter(k=>!done.includes(k));
   let best=null;
   for(const k of todo){
-    const tabs=[pairTable(k),...done.map(pairTable)];
-    const crossSt=CROSS.map(stateOf),pairSt=tabs.map(t=>t.ids.map(stateOf));
-    const h=(cs,ps)=>{let v=C.dist[C.encode(cs)];for(let i=0;i<tabs.length;i++){const d=tabs[i].dist[tabs[i].encode(ps[i])];if(d>v)v=d;}return v;};
-    const path=[];
-    const dfs=(cs,ps,g,bound,last)=>{
-      const hv=h(cs,ps);
-      if(hv===0)return true;
-      if(g+hv>bound)return false;
-      for(const m of F2L_TURNS){
-        const f=TURN_LIST[m].f;
-        if(!allowedAfter(last,f))continue;
-        const cs2=cs.map((v,i)=>C.P[i].next[v*NT+m]);
-        const ps2=ps.map((pp,j)=>pp.map((v,i)=>tabs[j].P[i].next[v*NT+m]));
-        path.push(m);
-        if(dfs(cs2,ps2,g+1,bound,f))return true;
-        path.pop();
-      }
-      return false;
-    };
-    const limit=best?best.route.length-1:maxDepth;
-    for(let bound=h(crossSt,pairSt);bound<=limit;bound++){
-      if(dfs(crossSt,pairSt,0,bound,null)){best={slot:k,route:path.map(x=>({...TURN_LIST[x]}))};break;}
-    }
+    const route=pairRoute(k,done,best?best.route.length-1:maxDepth);
+    if(route)best={slot:k,route};
   }
   return best;
 }
 
-return {crossRoutes,crossDistance,f2lNext,PAIRS,CROSS,piece,stateOf};
+return {crossRoutes,crossDistance,f2lNext,pairRoute,f2lRoute,pairsIn,PAIRS,CROSS,TURN_LIST,piece,stateOf};
 })();

@@ -569,21 +569,31 @@ function generateCfop(want,before){
 const F2L_PIECES=()=>[...CROSS_EDGES,...CORNER_SLOTS,...MIDDLE_EDGES];
 
 // ================= CFOP · the cross and F2L =================
-// No recipe: SEARCH finds the shortest way. The cross is made all at once, at the bottom (white down, yellow on top), in
-// the fewest turns (8 or fewer always do); F2L, one corner-and-edge pair at a time, the one that goes in with the fewest
-// turns without breaking the cross or the pairs already in.
+// No recipe: SEARCH finds the way. The cross is made all at once, at the bottom (white down, yellow on top), in the
+// fewest turns (8 or fewer always do); F2L, one corner-and-edge pair at a time: the one in progress until it is in,
+// then the one that goes in with the fewest turns, without breaking the cross or the pairs already in, along the way a
+// person would make it (SEARCH.f2lRoute). An insertion moves an edge of the cross for a moment (R U R'), so the step
+// only "comes apart" when the cross is far: more than CROSS_SLACK turns away without turning its face (a turn of the
+// white face is far); closer, the way also puts it back.
+const CROSS_SLACK=2;
 function cfopCross(){
   const routes=SEARCH.crossRoutes();
   if(!routes.length)return {done:true};
   return {kind:'crossPlan',plan:routes[0],alt:routes.slice(1),cost:0,focus:[...CROSS_EDGES,'0,1,0']};
 }
-function f2lStep(){
-  if(SEARCH.crossDistance()!==0)return {broken:true};
-  const next=SEARCH.f2lNext();
-  if(!next)return {done:true};
-  const [corner,edge]=SEARCH.PAIRS[next.slot];
+function f2lStep(current){
+  const cd=SEARCH.crossDistance(true);
+  if(cd>CROSS_SLACK)return {broken:true};
+  const keep=SEARCH.pairsIn();
+  if(keep.length===4)return cd?{broken:true}:{done:true};
+  let k=SEARCH.PAIRS.findIndex(p=>p[0]===current);
+  // (the pair in progress is in but the cross isn't back yet: still that pair, the way puts the cross back)
+  if(k<0||keep.includes(k)&&!cd){const next=SEARCH.f2lNext();if(!next)return {broken:true};k=next.slot;}
+  const plan=SEARCH.f2lRoute(k,keep);
+  if(!plan||!plan.length)return {broken:true};
+  const [corner,edge]=SEARCH.PAIRS[k];
   // the corner is the piece (its slot is framed); its edge is lit with it
-  return {id:corner,kind:'f2lPair',plan:next.route,alt:[],cost:0,focus:[edge]};
+  return {id:corner,kind:'f2lPair',plan,alt:[],cost:0,focus:[edge]};
 }
 // Exercises: a scrambled cube (the cross takes at least 3 turns), or one with the cross already made
 function generateCfopCross(){
@@ -605,7 +615,9 @@ function generateF2L(){
 // ================= CFOP · full solve, repeat and recognize =================
 // Full solve: the stage the cube is at says which of the six lessons gives the step (only shown when you ask for a hint)
 function cfopSolve(current){
-  const st=cfopStage();
+  let st=cfopStage();
+  // putting a pair in moves the cross for a moment: while it is close, it is still F2L (the same pair)
+  if(st===0&&SEARCH.PAIRS.some(p=>p[0]===current)&&SEARCH.pairsIn().length<4&&SEARCH.crossDistance(true)<=CROSS_SLACK)st=1;
   if(st===6)return {done:true};
   const lesson=METHODS.get('cfop').lessons[st],e=LESSONS[lesson].step(current);
   return Object.assign({},e,{stage:st,lesson,yellowUp:true});
@@ -719,7 +731,9 @@ function mark(name,e){
 //      it, the goal is one turn further than from the cube after it, found by trying every turn) and leaves it no
 //      further than the plan's turns: the step goes on along the shortest way from there. Only closer: the recipes
 //      put back what their first turn moved even when nothing there is in place yet, so near their end a turn that
-//      does nothing could still fit in the plan's turns (if none, a route of 1 with more turns is still followed);
+//      does nothing could still fit in the plan's turns (if none, a route of 1 with more turns is still followed).
+//      In the steps with no recipe (CFOP cross and F2L), at any point of the step, measured by SEARCH, and along the
+//      coach's way from there;
 //   3. in the middle of one of a route's turns (D' where it says D: D2 is left): the step goes on with what is left.
 // The step is done when your last turn reaches its goal (a turn that only keeps a goal already reached is not one).
 // The cube is compared against the centers (as if the whole cube were turned until they are back) and the spin of the
@@ -769,14 +783,26 @@ function swaps(seq){
   for(let k=0;k+1<seq.length;k++)if(CUBE.OPP[seq[k].f]===seq[k+1].f)out.push([...seq.slice(0,k),seq[k+1],seq[k],...seq.slice(k+2)]);
   return out;
 }
+// The steps with no recipe (CFOP cross and F2L) are measured by SEARCH: their goal, how many turns it is away (at most
+// «max»; Infinity if more) and the way the coach would give from the cube as it is. In F2L the pairs kept are the ones
+// in when the step starts, and the cross face (white) is not turned.
+function measureOf(e){
+  if(e.kind==='crossPlan')return {goal:()=>SEARCH.crossDistance()===0,dist:()=>SEARCH.crossDistance(),route:()=>SEARCH.crossRoutes()[0]};
+  if(e.kind!=='f2lPair')return null;
+  const k=SEARCH.PAIRS.findIndex(p=>p[0]===e.id),keep=SEARCH.pairsIn().filter(j=>j!==k);
+  return {goal:()=>SEARCH.crossDistance()===0&&[k,...keep].every(j=>SEARCH.PAIRS[j].every(CUBE.pieceSolved)),
+    dist:max=>{const r=SEARCH.pairRoute(k,keep,max);return r?r.length:Infinity;},route:()=>SEARCH.f2lRoute(k,keep)};
+}
+const MEASURE_MAX=12;
 // What the referee keeps when a step starts: the cube (centers home), its routes (each one with where its groups of
-// turns start), its goal and the plan's length
+// turns start), its goal, the plan's length and, for a step with no recipe, how to measure it
 function referee(e,held){
   return atHome(F=>{
-    const start=CUBE.snapshot(),plan=ownSeq(F,e.plan),id=e.id;
+    const start=CUBE.snapshot(),plan=ownSeq(F,e.plan),id=e.id,measure=measureOf(e);
     const end=CUBE.withSnapshot(()=>{apply(plan);return pieceKey();});
     const keep=()=>held.every(CUBE.pieceSolved);
-    const goal=PUT_IN.has(e.kind)&&id?()=>keep()&&CUBE.pieceSolved(id)
+    const goal=measure?measure.goal
+      :PUT_IN.has(e.kind)&&id?()=>keep()&&CUBE.pieceSolved(id)
       :TAKE_DOWN.has(e.kind)&&id?()=>keep()&&CUBE.byId[id][0].p[1]===-1
       :()=>pieceKey()===end;
     const route=seq=>({seq,breaks:groupStarts(seq)}),routes=[route(plan),...(e.alt||[]).map(q=>route(ownSeq(F,q)))];
@@ -785,7 +811,7 @@ function referee(e,held){
     if(id)for(const v of mirrorVariants(plan,CUBE.byId[id][0].p,starts))
       if(!routes.some(r=>sameSeq(r.seq,v))&&trial(v,goal))routes.push({seq:v,breaks:starts});
     for(const r of routes.slice())for(const v of swaps(r.seq))if(!routes.some(x=>sameSeq(x.seq,v)))routes.push({seq:v,breaks:r.breaks});
-    return {start,routes,goal,len:plan.length};
+    return {start,routes,goal,measure,len:plan.length};
   });
 }
 // Where the cube (as key «now») is on route r from the start: how many of its turns are done, or -1
@@ -860,7 +886,12 @@ function judge(mk,used,last){
       if(r.seq.length-j<=left)return out(r,j,'route');
       if(!late)late=out(r,j,'late');
     }
-    if(!reached&&before&&left>=1&&left<=SHORT){
+    if(mk.measure&&!reached&&before){
+      // (a step with no recipe, measured at any point of it: closer if the goal is one turn nearer than before your turn)
+      const dB=fromBefore(()=>mk.measure.dist(MEASURE_MAX));
+      if(dB>0&&dB<=MEASURE_MAX&&mk.measure.dist(dB-1)<dB){const q=mk.measure.route();if(q&&q.length)return out({seq:q,breaks:[]},0,'own');}
+    }
+    else if(!reached&&before&&left>=1&&left<=SHORT){
       const q=shortestWay(mk.goal,left);
       // (closer: from the cube before your turn, there is no way as short as this one)
       if(q&&!fromBefore(()=>shortestWay(mk.goal,q.length)))return out({seq:q,breaks:[]},0,'own');
