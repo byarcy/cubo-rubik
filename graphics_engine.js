@@ -838,7 +838,7 @@ function sphereBody(p){
 // A sticker of a ball piece, seen straight down its face d (axis a): a convex patch in the plane of the other two axes
 // (u, v), between the cuts of its cell and where another face becomes the nearest. Returns its center and outline.
 function sphereOutline(p,d){
-  const S=LOOK.sphere,a=d.findIndex(x=>x),b=(a+1)%3,c=(a+2)%3,cell=cellOf(p),Rs=S.radius+0.03,lim=Rs/Math.SQRT2;
+  const S=LOOK.sphere,a=d.findIndex(x=>x),b=(a+1)%3,c=(a+2)%3,cell=cellOf(p),Rs=S.radius+0.015,lim=Rs/Math.SQRT2;
   const inside=(u,v,e)=>{
     if(u<cell[b][0]+S.inset+e||u>cell[b][1]-S.inset-e||v<cell[c][0]+S.inset+e||v>cell[c][1]-S.inset-e)return false;
     const h2=Rs*Rs-u*u-v*v;if(h2<=0)return false;const h=Math.sqrt(h2);
@@ -858,6 +858,12 @@ function sphereOutline(p,d){
     const t=k/96*2*Math.PI,n=[Math.cos(t),Math.sin(t)];let best=P[0],bv=-Infinity;
     for(const pt of P){const v=pt[0]*n[0]+pt[1]*n[1];if(v>bv){bv=v;best=pt;}}
     B.push([best[0]+n[0]*e,best[1]+n[1]*e]);
+  }
+  // along a straight side the points above jump from one end to the other; a long straight line under the curve of the
+  // ball lets the black piece show through in the middle of the side (seen on the 2×2), so long steps get more points
+  for(let k=0;k<B.length;k++){
+    const A=B[k],C=B[(k+1)%B.length],n=Math.ceil(Math.hypot(C[0]-A[0],C[1]-A[1])/0.04);
+    for(let j=1;j<n;j++)B.splice(++k,0,[A[0]+(C[0]-A[0])*j/n,A[1]+(C[1]-A[1])*j/n]);
   }
   const lift=(u,v)=>{const X=[0,0,0];X[a]=d[a]*Math.sqrt(Math.max(0,Rs*Rs-u*u-v*v));X[b]=u;X[c]=v;return X;};
   return {q,B,lift,Rs};

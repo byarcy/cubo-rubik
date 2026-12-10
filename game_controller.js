@@ -776,7 +776,7 @@ canvas.addEventListener('pointerdown',e=>{
   }else if(ptrs.size===2){
     // Two fingers: the whole cube always moves, as in the hand
     const t=twoP();
-    pd={type:'multi',cx:t.cx,cy:t.cy,ang:t.ang,d0:t.d,z0:G.zoom,V:viewStart()};
+    pd={type:'multi',cx:t.cx,cy:t.cy,ang:t.ang,d0:t.d,z0:G.zoom,V:viewStart(),as:null,twist:0,slide:0};
   }
 });
 canvas.addEventListener('pointermove',e=>{
@@ -793,11 +793,24 @@ canvas.addEventListener('pointermove',e=>{
     let da=t.ang-pd.ang;
     while(da>Math.PI)da-=2*Math.PI;
     while(da<-Math.PI)da+=2*Math.PI;
-    viewDrag(pd.V,t.cx-pd.cx,t.cy-pd.cy);
-    viewTwist(pd.V,da);
+    const dx=t.cx-pd.cx,dy=t.cy-pd.cy;
     pd.cx=t.cx;pd.cy=t.cy;pd.ang=t.ang;
-    // spreading the fingers opens the cube (in contemplation, it comes closer)
-    if(pd.d0>20){if(calm)G.setZoom(Math.min(CALM_ZOOM[1],Math.max(CALM_ZOOM[0],pd.z0*t.d/pd.d0)));else pinchOpen(t.d/pd.d0,t.ang);}
+    // (calm: spreading the fingers brings the cube closer while it turns)
+    if(calm){
+      viewDrag(pd.V,dx,dy);viewTwist(pd.V,da);
+      if(pd.d0>20)G.setZoom(Math.min(CALM_ZOOM[1],Math.max(CALM_ZOOM[0],pd.z0*t.d/pd.d0)));
+      return;
+    }
+    // Otherwise a gesture either turns the cube or opens it, never both: fingers always move a little apart while
+    // they turn it, so it opens only when they spread clearly before having turned it; once it is turning (or open),
+    // it stays so until the fingers are lifted
+    pd.twist+=Math.abs(da);pd.slide+=Math.hypot(dx,dy);
+    if(!pd.as){
+      if(pd.d0>20&&t.d/pd.d0>1+OPEN_START&&canOpen()){pd.as='open';pd.V.vy=pd.V.vp=0;}
+      else if(pd.twist>TURN_TWIST||pd.slide>TURN_SLIDE)pd.as='turn';
+    }
+    if(pd.as==='open'){pinchOpen(t.d/pd.d0);return;}
+    viewDrag(pd.V,dx,dy);viewTwist(pd.V,da);
     return;
   }
   if(pd.type==='multiEnd'||e.pointerId!==pd.id)return;
@@ -1219,27 +1232,30 @@ function spread(e,away,center,shrink,bare=0){
   }
   markDirty();
 }
-// Opening the cube with two fingers, as you pull a real one apart: the two outer layers along the fingers come away
-// from the middle one (their springs give), the further the harder, so the core's arms and screws show in the gaps;
-// letting go, they snap back with a small bounce and a click. Only the drawing moves.
-let opened=null;   // {axis, k: how open now (0 … 1), v: its speed, target: what the fingers ask for, hold: fingers on}
-// (OPEN_GAP: the widest gap, in pieces; OPEN_SPREAD: how much further apart the fingers go for most of it)
-const OPEN_GAP=0.42,OPEN_SPREAD=0.6,OPEN_SHRINK=0.08;
+// Opening the cube with two fingers, as you pull a real one apart: the pieces around the point between the fingers
+// come out toward it (and so in every direction), the further the harder, as their springs give, so the core's arms
+// and screws show between them; off the cube, the side facing you comes out. Letting go, they snap back with a small
+// bounce and a click. Only the drawing moves.
+let opened=null;   // {dir: toward the point, in the cube's frame; k: how open now (0 … 1), v: its speed, target, hold}
+// (OPEN_GAP: the widest gap, in pieces; OPEN_START: how much further apart the fingers must go before it opens;
+// OPEN_SPREAD: how much further still for most of it; TURN_TWIST and TURN_SLIDE: how much the fingers may twist, in
+// radians, and slide, in pixels, before the gesture becomes a turn of the cube). The cube keeps its size meanwhile:
+// made smaller, the middle layer looked as if it shrank and the cube as if it went away.
+const OPEN_GAP=0.42,OPEN_START=0.1,OPEN_SPREAD=0.6,TURN_TWIST=0.26,TURN_SLIDE=30;
 function canOpen(){return !busy&&!queue.length&&!scrambling&&!resetAnim&&!inside&&!exploded&&!rearmAnim&&!showcase;}
-// The cube's axis that looks most like the line between the fingers on the screen
-function pullAxis(ang){
-  const r=canvas.getBoundingClientRect(),o=container.position.clone().project(camera);let best=0,bs=-1;
-  for(let a=0;a<3;a++){
-    const d=[0,0,0];d[a]=1;
-    const q=container.position.clone().add(V(d).applyQuaternion(container.quaternion)).project(camera);
-    const s=Math.abs((q.x-o.x)*r.width/2*Math.cos(ang)-(q.y-o.y)*r.height/2*Math.sin(ang));
-    if(s>bs){bs=s;best=a;}
-  }
-  return best;
+// The point of the cube under a point of the screen, in the cube's own frame (null off the cube)
+function cubeAt(x,y){
+  setNDC({clientX:x,clientY:y});ray.setFromCamera(ndc,camera);
+  const h=ray.intersectObjects(cubies,true).find(h=>h.object.isMesh&&h.object.visible&&!h.object.material.transparent);
+  return h?container.worldToLocal(h.point.clone()):null;
 }
-function pinchOpen(ratio,ang){
-  const s=Math.max(0,(ratio-1)/OPEN_SPREAD),target=1-Math.exp(-2.2*s);
-  if(!opened){if(target<0.03||!canOpen())return;opened={k:0,v:0,axis:pullAxis(ang)};G.showCore(true);stopSway();}
+function pinchOpen(ratio){
+  const s=Math.max(0,(ratio-1-OPEN_START)/OPEN_SPREAD),target=1-Math.exp(-2.2*s);
+  if(!opened){
+    const [a,b]=[...ptrs.values()],m=cubeAt((a.x+b.x)/2,(a.y+b.y)/2);
+    const d=(m||container.worldToLocal(camera.position.clone())).normalize();
+    opened={k:0,v:0,dir:[d.x,d.y,d.z]};G.showCore(true);stopSway();
+  }
   opened.target=target;opened.hold=true;
 }
 function openFrame(dt){
@@ -1252,12 +1268,14 @@ function openFrame(dt){
     if(O.k<0){if(O.v<-0.002)snapSound(Math.min(1,-O.v*120));O.k=0;O.v=-O.v*0.3;}
     if(O.k<0.003&&Math.abs(O.v)<0.0004){opened=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);return;}
   }
-  const gap=OPEN_GAP*SC*O.k,ax=O.axis;
+  const gap=OPEN_GAP*SC*O.k;
   for(const g of cubies){
-    const p=CUBE.frameOf(g.userData.id).p,side=Math.sign(p[ax]);
-    g.position.set(p[0]*OFF,p[1]*OFF,p[2]*OFF);g.position.setComponent(ax,p[ax]*OFF+side*gap);
+    const p=CUBE.frameOf(g.userData.id).p;
+    g.position.set(p[0]*OFF,p[1]*OFF,p[2]*OFF);
+    // each piece out along its own place, the more the more it faces the point
+    const L=Math.hypot(...p)||1,w=Math.max(0,(p[0]*O.dir[0]+p[1]*O.dir[1]+p[2]*O.dir[2])/L);
+    if(w)g.position.addScaledVector(V(p.map(v=>v/L)),1.5*gap*w*w);
   }
-  container.scale.setScalar(1-OPEN_SHRINK*O.k);
   markDirty();
 }
 $('insideBtn').onclick=openInside;
