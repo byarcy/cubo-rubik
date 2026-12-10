@@ -797,7 +797,7 @@ canvas.addEventListener('pointermove',e=>{
     viewTwist(pd.V,da);
     pd.cx=t.cx;pd.cy=t.cy;pd.ang=t.ang;
     // spreading the fingers opens the cube (in contemplation, it comes closer)
-    if(pd.d0>20){if(calm)G.setZoom(Math.min(CALM_ZOOM[1],Math.max(CALM_ZOOM[0],pd.z0*t.d/pd.d0)));else pinchOpen(t.d/pd.d0);}
+    if(pd.d0>20){if(calm)G.setZoom(Math.min(CALM_ZOOM[1],Math.max(CALM_ZOOM[0],pd.z0*t.d/pd.d0)));else pinchOpen(t.d/pd.d0,t.ang);}
     return;
   }
   if(pd.type==='multiEnd'||e.pointerId!==pd.id)return;
@@ -1199,42 +1199,66 @@ function closeInside(now){
 }
 function insideFrame(dt){
   const I=inside;
-  I.k=I.to?Math.min(1,I.k+dt/650):Math.max(0,I.k-dt/450);
-  const e=I.k<.5?2*I.k*I.k:1-Math.pow(-2*I.k+2,2)/2;
-  spread(e,INSIDE_AWAY,INSIDE_CENTER,true);
+  // (slower when taken apart in contemplation, and the centers go too at the end)
+  I.k=I.to?Math.min(1,I.k+dt/(I.bare?1800:650)):Math.max(0,I.k-dt/(I.bare?1300:450));
+  const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2,e=ease(I.k);
+  spread(e,INSIDE_AWAY,INSIDE_CENTER,true,I.bare?ease(Math.max(0,I.k-0.55)/0.45):0);
   // (a bit smaller meanwhile, so the open cube still fits on the screen)
   container.scale.setScalar(1-INSIDE_SHRINK*e);
   markDirty();
   if(!I.to&&!I.k){inside=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);}
 }
 // The pieces moved out along their places by e (0 … 1): the edges and corners by "away" (and shrunk away to nothing if
-// "shrink"), the centers only by "center", since they are held by the core
-function spread(e,away,center,shrink){
+// "shrink"), the centers only by "center", since they are held by the core; "bare" (0 … 1) takes the centers off too
+function spread(e,away,center,shrink,bare=0){
   for(const g of cubies){
-    const p=CUBE.frameOf(g.userData.id).p,isCenter=CUBE.size===3&&nz(p)===1,out=(isCenter?center:away)*SC*e;
+    const p=CUBE.frameOf(g.userData.id).p,isCenter=CUBE.size===3&&nz(p)===1,out=(isCenter?center*e+1.3*bare:away*e)*SC;
     g.position.set(p[0]*(OFF+out),p[1]*(OFF+out),p[2]*(OFF+out));
     if(shrink&&!isCenter)g.scale.setScalar(SC*Math.max(0.001,1-e));
+    if(isCenter)g.scale.setScalar(SC*Math.max(0.001,1-bare));
   }
   markDirty();
 }
-// Opening the cube with two fingers: spreading them pulls the pieces apart, as far as a real cube gives when you pull
-// it, so the core and its screws show between them; letting go closes it with a snap. Only the drawing moves.
-let opened=null;   // {k: how open now, target: how open the fingers ask for, hold: fingers still on the cube}
-// (fully open when the fingers are 80% further apart; a bit smaller meanwhile, so it still fits on the screen)
-const OPEN_AWAY=0.45,OPEN_CENTER=0.3,OPEN_SPREAD=0.8,OPEN_SHRINK=0.2;
+// Opening the cube with two fingers, as you pull a real one apart: the two outer layers along the fingers come away
+// from the middle one (their springs give), the further the harder, so the core's arms and screws show in the gaps;
+// letting go, they snap back with a small bounce and a click. Only the drawing moves.
+let opened=null;   // {axis, k: how open now (0 … 1), v: its speed, target: what the fingers ask for, hold: fingers on}
+// (OPEN_GAP: the widest gap, in pieces; OPEN_SPREAD: how much further apart the fingers go for most of it)
+const OPEN_GAP=0.42,OPEN_SPREAD=0.6,OPEN_SHRINK=0.08;
 function canOpen(){return !busy&&!queue.length&&!scrambling&&!resetAnim&&!inside&&!exploded&&!rearmAnim&&!showcase;}
-function pinchOpen(ratio){
-  const target=Math.max(0,Math.min(1,(ratio-1)/OPEN_SPREAD));
-  if(!opened){if(target<0.03||!canOpen())return;opened={k:0};G.showCore(true);stopSway();}
+// The cube's axis that looks most like the line between the fingers on the screen
+function pullAxis(ang){
+  const r=canvas.getBoundingClientRect(),o=container.position.clone().project(camera);let best=0,bs=-1;
+  for(let a=0;a<3;a++){
+    const d=[0,0,0];d[a]=1;
+    const q=container.position.clone().add(V(d).applyQuaternion(container.quaternion)).project(camera);
+    const s=Math.abs((q.x-o.x)*r.width/2*Math.cos(ang)-(q.y-o.y)*r.height/2*Math.sin(ang));
+    if(s>bs){bs=s;best=a;}
+  }
+  return best;
+}
+function pinchOpen(ratio,ang){
+  const s=Math.max(0,(ratio-1)/OPEN_SPREAD),target=1-Math.exp(-2.2*s);
+  if(!opened){if(target<0.03||!canOpen())return;opened={k:0,v:0,axis:pullAxis(ang)};G.showCore(true);stopSway();}
   opened.target=target;opened.hold=true;
 }
 function openFrame(dt){
   const O=opened;
-  // following the fingers closely, and when they let go, closing fast and smooth
-  if(O.hold)O.k+=(O.target-O.k)*Math.min(1,dt/50);else O.k*=Math.exp(-dt/70);
-  if(!O.hold&&O.k<0.004){opened=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);return;}
-  spread(O.k,OPEN_AWAY,OPEN_CENTER,false);
+  if(O.hold){O.k+=(O.target-O.k)*Math.min(1,dt/60);O.v=0;}
+  else{
+    // a stiff spring pulls it shut; hitting closed, it bounces back a little (and clicks)
+    const w=2*Math.PI/220,h=Math.min(dt,32);
+    O.v+=(-w*w*O.k-2*0.25*w*O.v)*h;O.k+=O.v*h;
+    if(O.k<0){if(O.v<-0.002)snapSound(Math.min(1,-O.v*120));O.k=0;O.v=-O.v*0.3;}
+    if(O.k<0.003&&Math.abs(O.v)<0.0004){opened=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);return;}
+  }
+  const gap=OPEN_GAP*SC*O.k,ax=O.axis;
+  for(const g of cubies){
+    const p=CUBE.frameOf(g.userData.id).p,side=Math.sign(p[ax]);
+    g.position.set(p[0]*OFF,p[1]*OFF,p[2]*OFF);g.position.setComponent(ax,p[ax]*OFF+side*gap);
+  }
   container.scale.setScalar(1-OPEN_SHRINK*O.k);
+  markDirty();
 }
 $('insideBtn').onclick=openInside;
 $('insideClose').onclick=()=>closeInside(false);
@@ -1242,7 +1266,7 @@ $('insideClose').onclick=()=>closeInside(false);
 // with two fingers)
 document.addEventListener('click',e=>{
   if(!e.target.closest('button'))return;
-  if(inside&&!e.target.closest('#insideCard'))closeInside(true);
+  if(inside&&!e.target.closest('#insideCard,#calmApart,#calmClose'))closeInside(true);
   if(opened){opened=null;container.scale.setScalar(1);syncFromLogic();G.showCore(false);}
 },true);
 $('hClose').onclick=()=>{helpOpen=false;$('help').hidden=true;};
@@ -1261,11 +1285,11 @@ function setHelpZoom(z,y){
 }
 const saveHelpZoom=()=>{try{localStorage.setItem(HZ_KEY,String(hz));}catch(_){}};
 // ================= Contemplation =================
-// A quiet view of the cube alone: no buttons or panels, it drifts slowly, dragging turns it round, and pinching brings it
-// closer or further.
+// A quiet view of the cube alone: no buttons or panels, it drifts slowly, dragging turns it round, pinching brings it
+// closer or further, and a faint button takes it apart down to its skeleton and back. Found again on each visit.
 const CALM_KEY='cuboRubik.byarcy.calm',CALM_CODE=[...String(Math.PI).slice(0,5).replace('.','')].map(Number),CALM_ZOOM=[0.8,2.6];
 let calm=false,calmStep=0,calmSkin=null,calmOpen=false,calmView=null;
-try{calmOpen=localStorage.getItem(CALM_KEY)==='1';}catch(_){}
+try{localStorage.removeItem(CALM_KEY);}catch(_){}   // (v0.62 kept it found for good)
 function piState(){
   const pi=$('piBtn');pi.classList.toggle('lit',calmOpen);
   pi.dataset.step=calmOpen?'':String(calmStep);
@@ -1276,7 +1300,7 @@ function calmTap(digit,before){
   if(digit===CALM_CODE[calmStep]){if(!calmStep)calmSkin=before;calmStep++;}
   else{calmStep=digit===CALM_CODE[0]?1:0;if(calmStep)calmSkin=before;}
   if(calmStep===CALM_CODE.length){
-    calmOpen=true;calmStep=0;try{localStorage.setItem(CALM_KEY,'1');}catch(_){}
+    calmOpen=true;calmStep=0;
     piState();playChime();
     setTimeout(()=>{if(calmSkin)setSkin(calmSkin);openCalm(true);},700);
     return;
@@ -1294,13 +1318,25 @@ function openCalm(first){
   if(busy||queue.length||scrambling||resetAnim){setTimeout(()=>openCalm(first),150);return;}
   closeInside(true);
   helpOpen=false;$('help').hidden=true;openDrawer(false);
-  calm=true;calmView=G.getView();$('app').classList.add('calm');$('calmClose').hidden=false;
+  calm=true;calmView=G.getView();$('app').classList.add('calm');$('calmClose').hidden=false;$('calmApart').hidden=false;
   G.setMini(false);G.resize();lastTouch=performance.now()-1000;stopSway();
+  apartLabel(false);
   showTipFor($('stage'),tr(first?'calm.unlocked':'calm.hint'),first?4500:3000);
 }
+// Taking it apart: the edges and corners drift away, then the centers lift off their screws, and the bare core is left
+// (on the 2×2, the ball and its studs); again, and it is put back together
+function calmApart(){
+  if(!calm||busy||queue.length||scrambling||resetAnim)return;
+  const open=!(inside&&inside.to);
+  if(open){if(!inside)inside={k:0};inside.to=1;inside.bare=true;G.showCore(true);stopSway();}
+  else inside.to=0;
+  apartLabel(open);markDirty();
+}
+function apartLabel(open){const b=$('calmApart');b.setAttribute('aria-label',tr(open?'calm.together':'calm.apart'));b.classList.toggle('on',open);}
+$('calmApart').onclick=calmApart;
 function closeCalm(){
   if(!calm)return;
-  calm=false;$('app').classList.remove('calm');$('calmClose').hidden=true;
+  calm=false;$('app').classList.remove('calm');$('calmClose').hidden=true;$('calmApart').hidden=true;closeInside(false);
   G.setZoom(1);G.setMini(true);G.resize();updateUI();
   // (the cube turns back to how you held it)
   if(calmView){const v=calmView;G.animView(v.yaw,v.pitch,new M3.Quaternion().fromArray(v.base),500,v.roll);}
@@ -1414,6 +1450,16 @@ function bus(node,wet){
 function noiseBuf(sec){
   const len=Math.floor(actx.sampleRate*sec),b=actx.createBuffer(1,len,actx.sampleRate),d=b.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=Math.random()*2-1;return b;
+}
+// The click of the pieces snapping back together (strength 0 … 1)
+function snapSound(k){
+  ensureAudio();if(!actx||!master||k<0.05)return;
+  try{
+    const t=actx.currentTime,n=actx.createBufferSource(),f=actx.createBiquadFilter(),g=actx.createGain();
+    n.buffer=noiseBuf(0.06);f.type='bandpass';f.frequency.value=2200;f.Q.value=1.4;
+    g.gain.setValueAtTime(0.22*k,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
+    n.connect(f);f.connect(g);bus(g,0.1);n.start(t);n.stop(t+0.06);
+  }catch(e){}
 }
 // Four soft bells (A minor)
 function playChime(){

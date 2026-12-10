@@ -91,6 +91,10 @@ line between two colors is a plane through the middle of the ball, and the trian
 stickerless colors, light and shade. About 150 ms on a desktop the first time for each size. The four pictures in Help
 shrink on narrow screens.
 
+Done (v0.63): **no more black bites on the ball's stickers.** Near their edges the black piece under them showed
+through in small bites (seen on a phone); the stickers now sit a little higher above the ball (0.03 instead of 0.015,
+in `sphereOutline`).
+
 Done (v0.62): **smoother ball pieces** (both sphere skins). Their soft edges looked wavy on a phone (and the stickerless
 sphere's shade made it worse): the box whose points are pulled onto a piece reaches past the ball, and its few points
 there were stretched around the edge. Now the box points outside the ball are first brought onto it (toward the
@@ -127,11 +131,12 @@ the corners under the edges. The 2×2 has no visible centers: its core is a ball
   socket with a hole, and a steel screw with its thread goes from there up into the center, so the screws show when the
   centers rise. The 2×2 ball has six low round studs, one on each side. Built once (`coreGeometries`), drawn only when
   the core shows.
-- [x] **Opening it with two fingers (done, v0.62).** Spreading two fingers on the cube pulls the pieces apart (the
-  edges and corners more, the centers less, as far as a real cube gives when you pull it), so the core and its screws
-  show between them; letting go closes it with a snap (`pinchOpen` and `openFrame` in `game_controller.js`, sharing
-  `spread` with the inside view). Moving and twisting the two fingers still turns the cube meanwhile. No turns while it
-  is open, and any button closes it at once.
+- [x] **Opening it with two fingers (done, v0.62; made real in v0.63).** As you pull a real cube apart: the two outer
+  layers along the line between the fingers come away from the middle one, the further the harder (as springs give),
+  and the gaps show the core's arms. Letting go, they snap back with a small bounce and a click (`pinchOpen`,
+  `pullAxis` and `openFrame` in `game_controller.js`). In v0.62 every piece moved out and the whole cube shrank,
+  which looked like the pieces shrinking rather than opening. Moving and twisting the two fingers still turns the cube
+  meanwhile. No turns while it is open, and any button closes it at once.
 - [ ] **Phase 3 (optional) · Real inner shapes.** Hollow pieces with their feet (edges under the
   centers, corners under the edges) would show, in the middle of a turn, the round track of the layer and a glimpse of
   the core instead of flat faces. The costliest one: new shapes for the four skins and more triangles to draw on a
@@ -231,5 +236,6 @@ Ideas left from that review:
 - [ ] Check on a real phone (v0.48 to v0.50): the sphere, the stickerless cube (turning, the marks of Practice, the 2×2) and the back swipe from the side of the screen (it closes what is open, warns over the cube, and a second swipe leaves).
 - [ ] Check on a real phone (v0.59 and v0.60, CFOP): the method selector (Layer by layer · CFOP (beginner)) at the top of the lesson list, and going back and forth keeps each method's lessons done; in 1 · Cross and 2 · F2L, at the guided level, a turn other than the plan's that brings the cross or the pair closer goes on with the note "Another way: that works too"; in F2L, turning a side face before the step starts gives a new plan that begins by undoing it (not "it came apart"), and in the middle of a step a turn that leads nowhere asks to undo; the F2L turns look like a person's (the yellow layer and the faces of the slot); the first F2L exercise starts with no noticeable wait; lessons 3 to 6 and the CFOP sheet in Help · Algorithms; the full CFOP solve with hints (a hint asked in the middle of an insertion stays on the same pair), Repeat and Recognize.
 - [ ] Check on a real phone (v0.61): Help · LOOK INSIDE on the 3×3 and the 2×2 (the pieces fly out, the core with its centers, the card, DONE, and another button closing it); the stickerless sphere on the 3×3 and the 2×2 (how long the first build takes, turning, the marks of Practice); the frame rate.
-- [ ] Check on a real phone (v0.62): the sphere skins' edges up close; opening the cube with two fingers (and letting go, and turning it meanwhile); the screws in the inside view and the 2×2 studs; pinching Help bigger and smaller (and that the page itself doesn't zoom, on iPhone too).
+- [ ] Check on a real phone (v0.63): the ball's stickers have no black bites at their edges; opening the cube with two fingers pulls the layers apart (along the fingers, horizontal and vertical), and letting go snaps them back with a click.
+- [ ] Check on a real phone (v0.62): the sphere skins' edges up close; turning the cube with two fingers; the screws in the inside view and the 2×2 studs; pinching Help bigger and smaller (and that the page itself doesn't zoom, on iPhone too).
 - [ ] Retake the README screenshots: the current ones show lessons 1 and 2 in English and the interface before the light practice panel (v0.41).

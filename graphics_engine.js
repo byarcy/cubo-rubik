@@ -838,7 +838,7 @@ function sphereBody(p){
 // A sticker of a ball piece, seen straight down its face d (axis a): a convex patch in the plane of the other two axes
 // (u, v), between the cuts of its cell and where another face becomes the nearest. Returns its center and outline.
 function sphereOutline(p,d){
-  const S=LOOK.sphere,a=d.findIndex(x=>x),b=(a+1)%3,c=(a+2)%3,cell=cellOf(p),Rs=S.radius+0.015,lim=Rs/Math.SQRT2;
+  const S=LOOK.sphere,a=d.findIndex(x=>x),b=(a+1)%3,c=(a+2)%3,cell=cellOf(p),Rs=S.radius+0.03,lim=Rs/Math.SQRT2;
   const inside=(u,v,e)=>{
     if(u<cell[b][0]+S.inset+e||u>cell[b][1]-S.inset-e||v<cell[c][0]+S.inset+e||v>cell[c][1]-S.inset-e)return false;
     const h2=Rs*Rs-u*u-v*v;if(h2<=0)return false;const h=Math.sqrt(h2);
